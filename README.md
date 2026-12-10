@@ -14,6 +14,7 @@ the repo.
 | **Library slimming** | Finds oversized remuxes and bloated encodes in Radarr/Sonarr and replaces them at a sane bitrate, grab-first / delete-last | [docs/library-slimming.md](docs/library-slimming.md) |
 | **Backups** | Weekly appdata + flash archives on the array, mirrored with media to a QNAP over SSH | [Backups](#backups) |
 | **Health report** | Weekly notification: SMART changes since last week, space, parity, backup freshness, containers | [Health report](#health-report) |
+| **Security audit** | Weekly: SSH/shares/Connect/Vaultwarden/cert rules, plus drift of the attack surface against an accepted baseline; monthly guided review | [Security audit](#security-audit) |
 | **Server inventory** | Read-only, redacted snapshot of the Unraid config (shares, network, Docker, plugins) for reviews | [Server inventory](#server-inventory) |
 | **Notifications** | One private Discord server, channels split by severity; dead-man checks for the server itself | [Notifications](#notifications) |
 | **Books** | Calibre-Web-Automated library plus a Discord bot: family requests a book, admin approves, it lands on the Kindle | [Books](#books) |
@@ -111,6 +112,35 @@ and each Backrest plan when they complete. The project ping key lives on the fla
 Baselines live on the flash drive (`health-report/smart.state`), so the report still works
 when the array won't start. Thresholds can be overridden in
 `/boot/config/plugins/user.scripts/health-report.conf`.
+
+## Security audit
+
+`unraid/security-audit.sh` runs weekly (Monday 09:20, after the health report). It is
+read-only apart from its own state on the flash drive.
+
+**Hard rules** alert every run while broken: sshd allowing passwords, an SMB share open to
+guests, NFS on with a public export, Unraid Connect remote access on, Vaultwarden signups or
+`/admin` enabled, a secret file in `user.scripts` that isn't mode 600, a read-write
+`docker.sock` mount, an NPM certificate close to expiry.
+
+**Drift**: the attack surface is written as one fact per line (listening ports, authorized
+keys, accounts, containers and their images, privileged / host-network / socket containers,
+NPM hosts and access lists, share exports, webGUI SSL) and compared with an accepted
+baseline. Anything added or removed is a warning until it has been looked at and accepted.
+A new port is often just a new container; the point is that nothing changes unseen.
+
+```bash
+bash security-audit.sh --print     # preview: no notification, no state saved
+bash security-audit.sh --accept    # after reviewing drift: current state becomes the baseline
+```
+
+The first run records the baseline. Overrides go in
+`/boot/config/plugins/user.scripts/security-audit.conf`.
+
+Once a month, `/monthly-review` (a Claude Code command in `.claude/commands/`) runs both
+reports and the checks a cron job can't judge: monitoring health, patch levels and pinned
+images, exposure review, credential age, backup restore tests (quarterly) and the open
+backlog. It is read-only and ends in a list of proposed actions.
 
 ## Notifications
 
