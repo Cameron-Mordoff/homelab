@@ -17,13 +17,21 @@
 # Anything that passes the seed time but is NOT imported (RAR'd release, failed
 # import, ...) is left alone and reported to Discord once.
 #
+# VPN OUTAGES: Deluge keeps counting seeding time while the VPN is down, but
+# the tracker sees none of it. Each run records whether VPN_CONTAINER is healthy
+# in OUTAGE_FILE; time inside an outage window is not credited. An outage is
+# assumed to start right after the last healthy run (errs toward keeping).
+# A window can be added by hand: {"start": <epoch>, "end": <epoch|null>}.
+#
+# DRY_RUN defaults to true here; the live switch is DRY_RUN=false in CONF_FILE.
+#
 # Discord webhook goes in CONF_FILE (never in this repo):
 #   DISCORD_SEED_WEBHOOK="https://discord.com/api/webhooks/..."
 # Schedule from the User Scripts plugin: custom cron "40 6 * * *".
 # =============================================================================
 
 # ----------------------------- CONFIG ---------------------------------------
-DELUGE_CONTAINER="binhex-delugevpn"
+DELUGE_CONTAINER="binhex-deluge"
 TRACKER_RE='torrentleech\.org|tleechreload\.org'
 MIN_SEED_DAYS="${MIN_SEED_DAYS:-8}"
 ARR_LABELS="radarr,radarr-4k,tv-sonarr"
@@ -33,6 +41,8 @@ DRY_RUN="${DRY_RUN:-true}"  # true = decide + post to Discord, change nothing
 
 CONF_FILE="/boot/config/plugins/user.scripts/deluge-seed-cleanup.conf"
 STATE_FILE="/mnt/user/appdata/deluge-seed-cleanup/notified.json"
+VPN_CONTAINER="gluetun"     # "" = don't track VPN outages
+OUTAGE_FILE="/mnt/user/appdata/deluge-seed-cleanup/vpn-outages.json"
 HC_KEY_FILE="/boot/config/plugins/user.scripts/healthchecks.key"
 HC_SLUG="deluge-seed-cleanup"
 # -----------------------------------------------------------------------------
@@ -50,13 +60,36 @@ DISCORD_SEED_WEBHOOK=""
 
 log "===== Run start (DRY_RUN=$DRY_RUN, MIN_SEED_DAYS=$MIN_SEED_DAYS) ====="
 
+# VPN outage ledger: {"last_up": epoch, "windows": [{"start": epoch, "end": epoch|null}]}
+OUTAGES='[]'
+if [[ -n "$VPN_CONTAINER" ]]; then
+    mkdir -p "$(dirname "$OUTAGE_FILE")"
+    O=$(jq -c '.windows //= [] | .' "$OUTAGE_FILE" 2>/dev/null) || O='{"last_up":null,"windows":[]}'
+    NOW=$(date +%s)
+    VPN_STATE=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
+                  "$VPN_CONTAINER" 2>/dev/null) || VPN_STATE=missing
+    OPEN=$(jq '(.windows | length > 0) and (.windows[-1].end == null)' <<<"$O")
+    if [[ "$VPN_STATE" == healthy ]]; then
+        if [[ "$OPEN" == true ]]; then
+            O=$(jq -c --argjson n "$NOW" '.windows[-1].end = $n' <<<"$O")
+            log "VPN healthy again - outage window closed"
+        fi
+        O=$(jq -c --argjson n "$NOW" '.last_up = $n' <<<"$O")
+    else
+        [[ "$OPEN" == true ]] || O=$(jq -c --argjson n "$NOW" '.windows += [{start: (.last_up // $n), end: null}]' <<<"$O")
+        log "VPN container '$VPN_CONTAINER' is $VPN_STATE - seeding time during the outage is not credited"
+    fi
+    echo "$O" > "$OUTAGE_FILE"
+    OUTAGES=$(jq -c .windows <<<"$O")
+fi
+
 # The Deluge client library lives in the container, so the decision + removal
 # runs there. It prints one JSON object per candidate torrent.
 OUT=$(docker exec -i \
         -e TRACKER_RE="$TRACKER_RE" -e MIN_SEED_DAYS="$MIN_SEED_DAYS" -e ARR_LABELS="$ARR_LABELS" \
-        -e MAX_ACTIONS="$MAX_ACTIONS" -e DRY_RUN="$DRY_RUN" \
+        -e MAX_ACTIONS="$MAX_ACTIONS" -e DRY_RUN="$DRY_RUN" -e OUTAGES="$OUTAGES" \
         "$DELUGE_CONTAINER" python3 - <<'PY'
-import json, os, re, sys
+import json, os, re, sys, time
 from deluge.ui.client import client
 from twisted.internet import reactor, defer
 
@@ -67,6 +100,17 @@ MAX_ACTIONS = int(os.environ["MAX_ACTIONS"])
 DRY = os.environ["DRY_RUN"] == "true"
 VIDEO = re.compile(r"\.(mkv|mp4|avi|m2ts|ts|wmv|mov)$", re.I)
 FIELDS = ["name", "tracker_host", "seeding_time", "is_finished", "label", "save_path", "files"]
+
+OUTAGES = json.loads(os.environ.get("OUTAGES") or "[]")
+
+def credited(seed):
+    """Seeding seconds minus any overlap with a VPN outage window."""
+    now = time.time()
+    fin = now - seed
+    for w in OUTAGES:
+        end = w.get("end") or now
+        seed -= max(0.0, min(end, now) - max(w["start"], fin))
+    return seed
 
 def emit(**kw):
     print(json.dumps(kw), flush=True)
@@ -96,9 +140,10 @@ def main():
         for h, s in sorted(torrents.items(), key=lambda x: -x[1]["seeding_time"]):
             if not TRACKER.search(s["tracker_host"] or "") or not s["is_finished"]:
                 continue
-            if s["seeding_time"] < MIN_SECS:
+            seed = credited(s["seeding_time"])
+            if seed < MIN_SECS:
                 continue
-            base = dict(hash=h, name=s["name"], days=round(s["seeding_time"] / 86400, 1), label=s["label"])
+            base = dict(hash=h, name=s["name"], days=round(seed / 86400, 1), label=s["label"])
             if s["label"] not in LABELS:
                 emit(action="skip", why="no arr label (manual grab)", **base); continue
             ok, why = imported(s)
