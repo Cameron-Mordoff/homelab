@@ -95,7 +95,7 @@ cd homelab
 .\sonarr\Get-SonarrSizeReport.ps1 -BaseUrl http://localhost:8989 -Detailed
 ```
 
-The `Set-*` and `Merge-*` scripts print what they would change. Add `-Apply` to do it.
+The `Set-*`, `Merge-*` and `Compare-*` scripts print what they would change. Add `-Apply` to do it.
 
 **On the server** (Bash, with `jq` and `curl`):
 
@@ -103,6 +103,9 @@ The `Set-*` and `Merge-*` scripts print what they would change. Add `-Apply` to 
 2. Put its key or config file on the flash drive. See [Secrets](#secrets).
 3. Check `DRY_RUN` at the top, run it once by hand, and read the log.
 4. Set the schedule given in the script's header.
+
+Later, [`Compare-UnraidScripts.ps1`](unraid/Compare-UnraidScripts.ps1) shows which installed
+scripts have fallen behind the repo and updates them, keeping the server's `DRY_RUN` value.
 
 > [!WARNING]
 > Not every script starts in preview mode. The ones that delete library files, torrents or
@@ -184,6 +187,7 @@ The `Set-*` and `Merge-*` scripts print what they would change. Add `-Apply` to 
 | [`Set-SonarrQualityConfig.ps1`](sonarr/Set-SonarrQualityConfig.ps1) | Size caps and the 1080p and 720p TV profiles | Preview, `-Apply` |
 | [`Set-SonarrSeriesProfile.ps1`](sonarr/Set-SonarrSeriesProfile.ps1) | Assigns shows to profiles in bulk from the report | Preview, `-Apply` |
 | [`Merge-ArrQualityProfile.ps1`](arr/Merge-ArrQualityProfile.ps1) | Moves titles off old profiles and removes the empty ones | Preview, `-Apply` |
+| [`Compare-UnraidScripts.ps1`](unraid/Compare-UnraidScripts.ps1) | Shows where the server's scripts differ from this repo, and updates the ones that are behind | Preview, `-Apply` |
 | [Tdarr plugin](tdarr/Tdarr_Plugin_hl01_Keep_English_And_Original.js) | Drops unwanted audio and subtitle tracks without re-encoding | Live |
 | [Tdarr preview](tdarr/preview-language-cleanup.js) | Shows what the plugin would change across the library | Report |
 | [`book-requests/`](book-requests) | Discord bot for ebook requests and Send to Kindle | Service |

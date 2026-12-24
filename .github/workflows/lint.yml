@@ -28,7 +28,7 @@ jobs:
           if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) {
             Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
           }
-          $issues = 'arr', 'radarr', 'sonarr' | ForEach-Object {
+          $issues = 'arr', 'radarr', 'sonarr', 'unraid' | ForEach-Object {
             Invoke-ScriptAnalyzer -Path $_ -Recurse -Severity Error, ParseError
           }
           $issues | Format-Table -AutoSize

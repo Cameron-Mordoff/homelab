@@ -1,0 +1,27 @@
+# Monthly, one pull request per ecosystem. Merging changes the repo only; images are
+# built and deployed by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directories: [/book-requests, /deal-monitor]
+    schedule:
+      interval: monthly
+    groups:
+      python-packages:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories: [/book-requests, /deal-monitor]
+    schedule:
+      interval: monthly
+    groups:
+      base-images:
+        patterns: ["*"]
