@@ -1,2 +1,3 @@
-# Shell scripts run on Unraid; CRLF breaks bash
-*.sh text eol=lf
+# LF everywhere, whatever core.autocrlf says: most of this is copied to a Linux server,
+# and CRLF breaks bash scripts and env files
+* text=auto eol=lf
