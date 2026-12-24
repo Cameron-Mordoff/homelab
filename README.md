@@ -137,7 +137,7 @@ bash security-audit.sh --accept    # after reviewing drift: current state become
 The first run records the baseline. Overrides go in
 `/boot/config/plugins/user.scripts/security-audit.conf`.
 
-Once a month, `/monthly-review` (a Claude Code command in `.claude/commands/`) runs both
+Once a month, `/monthly-review` (a Claude Code command, kept private) runs both
 reports and the checks a cron job can't judge: monitoring health, patch levels and pinned
 images, exposure review, credential age, backup restore tests (quarterly) and the open
 backlog. It is read-only and ends in a list of proposed actions.
