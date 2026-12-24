@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" role="img" aria-labelledby="t d">
+<title id="t">homelab</title><desc id="d">Automation for an Unraid media server: backups, monitoring and media management. Illustration of a server rack.</desc>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1117"/><stop offset="1" stop-color="#1b2233"/></linearGradient>
+<linearGradient id="ac" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff8c2f"/><stop offset="1" stop-color="#f15a2c"/></linearGradient>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#fff" stroke-opacity=".035"/></pattern>
+</defs>
+<style>
+.m{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace}
+.s{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
+.l{animation:b 2.4s infinite}
+@keyframes b{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.l{animation:none}}
+</style>
+<rect width="1280" height="320" rx="14" fill="url(#bg)"/><rect width="1280" height="320" rx="14" fill="url(#grid)"/>
+<text x="72" y="92" class="m" font-size="20" fill="#8b949e"><tspan fill="#3fb950">root@unraid</tspan>:~# ls /mnt/user</text>
+<text x="68" y="172" class="s" font-size="84" font-weight="700" fill="#f0f6fc" letter-spacing="-2">homelab</text>
+<rect x="72" y="194" width="96" height="6" rx="3" fill="url(#ac)"/>
+<text x="72" y="238" class="s" font-size="25" fill="#c9d1d9">Automation for an Unraid media server</text>
+<text x="72" y="270" class="s" font-size="19" fill="#8b949e">Backups, monitoring and media management, built to fail safe</text>
+<rect x="836" y="36" width="372" height="248" rx="10" fill="#0b0f16" stroke="#30363d" stroke-width="2"/>
+<rect x="850" y="50" width="344" height="38" rx="5" fill="#161b22" stroke="#30363d"/>
+<rect x="864" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect class="l" x="867" y="59" width="6" height="3" rx="1" fill="#3fb950" style="animation-delay:0.0s"/>
+<rect x="881" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect class="l" x="884" y="59" width="6" height="3" rx="1" fill="#3fb950" style="animation-delay:1.4s"/>
+<rect x="898" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect class="l" x="901" y="59" width="6" height="3" rx="1" fill="#3fb950" style="animation-delay:0.4s"/>
+<rect x="915" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect class="l" x="918" y="59" width="6" height="3" rx="1" fill="#3fb950" style="animation-delay:1.8s"/>
+<rect x="932" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect class="l" x="935" y="59" width="6" height="3" rx="1" fill="#3fb950" style="animation-delay:0.8s"/>
+<rect x="949" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect x="966" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect class="l" x="969" y="59" width="6" height="3" rx="1" fill="#3fb950" style="animation-delay:1.2s"/>
+<rect x="983" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect class="l" x="986" y="59" width="6" height="3" rx="1" fill="#3fb950" style="animation-delay:0.2s"/>
+<rect x="1000" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect class="l" x="1003" y="59" width="6" height="3" rx="1" fill="#3fb950" style="animation-delay:1.6s"/>
+<rect x="1017" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect class="l" x="1020" y="59" width="6" height="3" rx="1" fill="#3fb950" style="animation-delay:0.6s"/>
+<rect x="1034" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect class="l" x="1037" y="59" width="6" height="3" rx="1" fill="#3fb950" style="animation-delay:2.0s"/>
+<rect x="1051" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect x="1068" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect class="l" x="1071" y="59" width="6" height="3" rx="1" fill="#3fb950" style="animation-delay:0.0s"/>
+<rect x="1085" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect class="l" x="1088" y="59" width="6" height="3" rx="1" fill="#3fb950" style="animation-delay:1.4s"/>
+<rect x="1102" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect x="1119" y="66" width="12" height="11" rx="1.5" fill="#0d1117" stroke="#484f58"/>
+<rect class="l" x="1122" y="59" width="6" height="3" rx="1" fill="#3fb950" style="animation-delay:1.8s"/>
+<circle class="l" cx="1174" cy="69" r="3.5" fill="#58a6ff" style="animation-delay:0s"/>
+<rect x="850" y="98" width="344" height="104" rx="5" fill="#161b22" stroke="#30363d"/>
+<rect x="862" y="108" width="62" height="23" rx="3" fill="#0d1117" stroke="#484f58"/><path d="M870 116h30M870 122h30" stroke="#30363d" stroke-width="2"/>
+<circle class="l" cx="914" cy="119.5" r="3.5" fill="#3fb950" style="animation-delay:0.0s"/>
+<rect x="931" y="108" width="62" height="23" rx="3" fill="#0d1117" stroke="#484f58"/><path d="M939 116h30M939 122h30" stroke="#30363d" stroke-width="2"/>
+<circle class="l" cx="983" cy="119.5" r="3.5" fill="#3fb950" style="animation-delay:0.75s"/>
+<rect x="1000" y="108" width="62" height="23" rx="3" fill="#0d1117" stroke="#484f58"/><path d="M1008 116h30M1008 122h30" stroke="#30363d" stroke-width="2"/>
+<circle class="l" cx="1052" cy="119.5" r="3.5" fill="#3fb950" style="animation-delay:1.5s"/>
+<rect x="1069" y="108" width="62" height="23" rx="3" fill="#0d1117" stroke="#484f58"/><path d="M1077 116h30M1077 122h30" stroke="#30363d" stroke-width="2"/>
+<circle class="l" cx="1121" cy="119.5" r="3.5" fill="#3fb950" style="animation-delay:0.0s"/>
+<rect x="862" y="137" width="62" height="23" rx="3" fill="#0d1117" stroke="#484f58"/><path d="M870 145h30M870 151h30" stroke="#30363d" stroke-width="2"/>
+<circle class="l" cx="914" cy="148.5" r="3.5" fill="#3fb950" style="animation-delay:1.25s"/>
+<rect x="931" y="137" width="62" height="23" rx="3" fill="#0d1117" stroke="#484f58"/><path d="M939 145h30M939 151h30" stroke="#30363d" stroke-width="2"/>
+<circle class="l" cx="983" cy="148.5" r="3.5" fill="#3fb950" style="animation-delay:2.0s"/>
+<rect x="1000" y="137" width="62" height="23" rx="3" fill="#0d1117" stroke="#484f58"/><path d="M1008 145h30M1008 151h30" stroke="#30363d" stroke-width="2"/>
+<circle class="l" cx="1052" cy="148.5" r="3.5" fill="#ff8c2f" style="animation-delay:0.5s"/>
+<rect x="1069" y="137" width="62" height="23" rx="3" fill="#0d1117" stroke="#484f58"/><path d="M1077 145h30M1077 151h30" stroke="#30363d" stroke-width="2"/>
+<circle class="l" cx="1121" cy="148.5" r="3.5" fill="#3fb950" style="animation-delay:1.25s"/>
+<rect x="862" y="166" width="62" height="23" rx="3" fill="#0d1117" stroke="#484f58"/><path d="M870 174h30M870 180h30" stroke="#30363d" stroke-width="2"/>
+<circle class="l" cx="914" cy="177.5" r="3.5" fill="#3fb950" style="animation-delay:0.25s"/>
+<rect x="931" y="166" width="62" height="23" rx="3" fill="#0d1117" stroke="#484f58"/><path d="M939 174h30M939 180h30" stroke="#30363d" stroke-width="2"/>
+<circle class="l" cx="983" cy="177.5" r="3.5" fill="#3fb950" style="animation-delay:1.0s"/>
+<rect x="1000" y="166" width="62" height="23" rx="3" fill="#0d1117" stroke="#484f58"/><path d="M1008 174h30M1008 180h30" stroke="#30363d" stroke-width="2"/>
+<circle class="l" cx="1052" cy="177.5" r="3.5" fill="#3fb950" style="animation-delay:1.75s"/>
+<rect x="1069" y="166" width="62" height="23" rx="3" fill="#0d1117" stroke="#484f58"/><path d="M1077 174h30M1077 180h30" stroke="#30363d" stroke-width="2"/>
+<circle class="l" cx="1121" cy="177.5" r="3.5" fill="#3fb950" style="animation-delay:0.25s"/>
+<rect x="1156" y="110" width="26" height="78" rx="4" fill="url(#ac)" opacity=".9"/>
+<rect x="850" y="212" width="344" height="26" rx="5" fill="#161b22" stroke="#30363d"/>
+<path d="M866 220v10" stroke="#30363d" stroke-width="4" stroke-linecap="round"/>
+<path d="M878 220v10" stroke="#30363d" stroke-width="4" stroke-linecap="round"/>
+<path d="M890 220v10" stroke="#30363d" stroke-width="4" stroke-linecap="round"/>
+<path d="M902 220v10" stroke="#30363d" stroke-width="4" stroke-linecap="round"/>
+<path d="M914 220v10" stroke="#30363d" stroke-width="4" stroke-linecap="round"/>
+<path d="M926 220v10" stroke="#30363d" stroke-width="4" stroke-linecap="round"/>
+<path d="M938 220v10" stroke="#30363d" stroke-width="4" stroke-linecap="round"/>
+<path d="M950 220v10" stroke="#30363d" stroke-width="4" stroke-linecap="round"/>
+<path d="M962 220v10" stroke="#30363d" stroke-width="4" stroke-linecap="round"/>
+<path d="M974 220v10" stroke="#30363d" stroke-width="4" stroke-linecap="round"/>
+<circle class="l" cx="1158" cy="225" r="3.5" fill="#3fb950" style="animation-delay:0.6s"/>
+<circle class="l" cx="1174" cy="225" r="3.5" fill="#58a6ff" style="animation-delay:1.3s"/>
+<rect x="850" y="248" width="344" height="24" rx="5" fill="#161b22" stroke="#30363d"/>
+<rect x="864" y="255" width="150" height="10" rx="3" fill="#0d1117" stroke="#484f58"/><rect x="866" y="257" width="122" height="6" rx="2" fill="#3fb950"/>
+<circle class="l" cx="1174" cy="260" r="3.5" fill="#3fb950" style="animation-delay:0s"/>
+</svg>

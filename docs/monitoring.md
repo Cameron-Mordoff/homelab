@@ -1,0 +1,79 @@
+# Monitoring and notifications
+
+[← Back to the README](../README.md)
+
+What watches the server, and where each kind of message ends up.
+
+## Health report
+
+`unraid/health-report.sh` runs weekly (Monday 09:00, after the appdata backup) and sends one
+Unraid notification, so it reaches whatever agents are enabled (Pushover, Discord, ...). It
+is read-only.
+
+It compares each disk's SMART counters (reallocated, pending, uncorrectable, CRC; NVMe wear
+and media errors) with **last week's values**, because on second-hand disks the trend
+matters more than whether a counter is non-zero. It also checks space, the last parity
+check, the newest appdata archive, the last `qnap-backup.sh` run, the newest Backrest
+snapshot per plan (read from the restic repo itself, in hours, so a run that failed that
+morning is caught), and autostart containers that aren't running. A report is sent even when everything is fine — if the weekly "OK"
+stops arriving, something is broken.
+
+```bash
+bash health-report.sh --print     # preview: no notification, no state saved
+```
+
+Optionally, `DISCORD_REPORT_WEBHOOK` in the conf file posts the full report to a Discord
+channel every run, so routine weeks can stay out of the alerts channel.
+
+**`unraid/discord-status.sh`** keeps one live status card in a Discord channel, edited every
+5 minutes: overall state, server, storage, containers, off-site backup ages, Plex and internet.
+It never wakes sleeping disks and checks the backup repo at most every 30 minutes.
+
+Nothing on the server can report the server being down, so the scheduled jobs also ping
+[healthchecks.io](https://healthchecks.io), which alerts when a ping is late:
+**`unraid/heartbeat.sh`** every 5 minutes, plus the health report, `vaultwarden-dump.sh`
+and each Backrest plan when they complete. The project ping key lives on the flash drive
+(`healthchecks.key`); without it the scripts skip the ping.
+
+Baselines live on the flash drive (`health-report/smart.state`), so the report still works
+when the array won't start. Thresholds can be overridden in
+`/boot/config/plugins/user.scripts/health-report.conf`.
+
+## Notifications
+
+Everything reports to one private Discord server through per-channel webhooks. Channels are
+split by **what you should do about it**, so only one of them needs to reach a phone:
+
+| Channel | Gets | Phone |
+|---|---|---|
+| `#critical` | Server down (healthchecks.io), disk/array/cache alerts (Unraid), backup errors (Backrest), core services down (Uptime Kuma), AP or switch offline (Grafana), Plex down | push |
+| `#warnings` | Internet latency or loss (Grafana), secondary services down, Radarr/Sonarr health, Plex remote access, new streaming device | - |
+| `#status` | One live status card, edited every 5 minutes (`discord-status.sh`) | - |
+| `#weekly` | Full health report, plus `weekly-summary.sh`: plays, top titles, additions, storage and backup trends | - |
+| `#updates` | Container image updates (Diun), Plex updates | - |
+| `#new-on-plex`, `#now-playing`, `#downloads` | Tautulli and Radarr/Sonarr activity | - |
+| `#changelog` | Pushes to this repo | - |
+| `#requests` | Seerr request events; `/request` via the bot | - |
+| `#books` | New books in the Calibre library (`book-requests` bot) | - |
+
+**`unraid/request-status.sh`** (every 10 minutes) DMs each requester one live status card for
+their Seerr request, edited in place: episodes on Plex, download progress and ETA from the
+Sonarr/Radarr queues, and what hasn't aired yet. A new message pings them when everything aired
+is on Plex. Failed downloads, or episodes with no release 24 hours after airing, go to `#warnings`.
+
+Webhook URLs live in each app's own config or in `*.conf` files on the flash drive, never here.
+Uptime Kuma checks services every minute without the Docker socket; Diun has it read-only.
+
+## Server inventory
+
+`unraid/collect-inventory.sh` dumps system, storage, share, network, Docker, remote-access
+and plugin configuration as plain text. It changes nothing. Container environment variables
+are printed as names only (except `PUID`/`PGID`/`UMASK`/`TZ`), and WireGuard keys and
+password-like values are masked.
+
+```bash
+bash collect-inventory.sh > /boot/inventory-$(date +%F).txt
+```
+
+The output still contains LAN addresses, MACs and hostnames — review it before sharing,
+and don't commit it.
