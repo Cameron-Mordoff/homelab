@@ -16,6 +16,12 @@ inventory-*.txt
 *.secret
 .env
 
+# deal-monitor: real watchlist and state live in appdata on the server
+deal-monitor/config/watchlist.yaml
+*.db
+*.db-wal
+*.db-shm
+
 # Python
 __pycache__/
 *.pyc

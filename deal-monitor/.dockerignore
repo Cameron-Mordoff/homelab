@@ -1,0 +1,7 @@
+tests/
+config/
+.env*
+*.db
+__pycache__/
+*.pyc
+README.md

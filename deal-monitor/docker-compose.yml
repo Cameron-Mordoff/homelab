@@ -1,0 +1,23 @@
+# Deal Monitor on Unraid.
+#   cd /mnt/user/appdata/deal-monitor/src && docker compose up -d --build
+# Paths assume the source is copied to /mnt/user/appdata/deal-monitor/src (see README).
+services:
+  deal-monitor:
+    build: .
+    image: deal-monitor:local
+    container_name: deal-monitor
+    restart: unless-stopped
+    env_file:
+      - /mnt/user/appdata/deal-monitor/deal-monitor.env   # secrets: chmod 600, never in Git
+    environment:
+      TZ: America/Los_Angeles
+    volumes:
+      - /mnt/user/appdata/deal-monitor/data:/data          # SQLite database
+      - /mnt/user/appdata/deal-monitor/config:/config:ro   # watchlist.yaml
+    ports:
+      - "8089:8080"   # /health for Uptime Kuma; change the left side if 8089 is taken
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

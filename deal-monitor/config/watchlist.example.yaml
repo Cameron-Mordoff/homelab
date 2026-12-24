@@ -1,0 +1,56 @@
+# Deal Monitor config. Copy to /mnt/user/appdata/deal-monitor/config/watchlist.yaml.
+# No secrets in this file: webhook URLs come from the environment (.env.example).
+
+settings:
+  poll_interval_minutes: 60          # minimum 15; once an hour is plenty for open-box stock
+  poll_jitter_seconds: 300           # random extra delay so polls don't land on the same second
+  min_request_interval_seconds: 30   # gap between any two requests to the same site (minimum 5)
+  backoff_base_seconds: 300          # first retry after an error; doubles each failure...
+  backoff_max_seconds: 21600         # ...up to 6 h
+  blocked_backoff_seconds: 21600     # after HTTP 403/429 or a bot-challenge page, wait at least 6 h
+  price_drop_min_amount: 1.00        # re-alert on a price drop only if it is at least $1...
+  price_drop_min_pct: 0              # ...and at least this percent
+  missing_polls_before_gone: 2       # listing absent 2 polls running = sold out (restock re-alerts)
+  notify_on_first_run: true          # false = first poll records what's there without alerting
+  health_grace_minutes: 15           # /health goes 503 after interval + grace with no good poll
+  # user_agent: "dealmon/1.0 (self-hosted personal price watcher; low frequency)"
+
+retailers:
+  microcenter:
+    enabled: true
+    store_id: "101"          # Tustin. Store ids are in the "storeid=" of the store-select links
+    store_name: "Tustin"     # must appear on the page, or results are discarded
+    max_pages: 2             # pages per search (each page is one request)
+    searches:
+      - query: "ubiquiti unifi"
+        category: networking
+      # Add more categories later, e.g.:
+      # - query: "synology nas"
+      #   category: storage
+
+watchlist:
+  # models: manufacturer part numbers (exact match, punctuation ignored)
+  # keywords: every word must be in the product name; exclude: none may be
+  # conditions: new, open_box, refurbished (default: new + open_box)
+  # quantity: alert only when the store shows at least this many (open-box stock is often unknown)
+  # max_price / min_discount_pct / min_discount_amount: all that are set must pass.
+  #   Discount is vs the regular new price (sale strike-through, or new price for open box).
+
+  - name: U7 Pro access point
+    models: [U7-PRO]
+    conditions: [open_box, new]
+    quantity: 2
+    max_price: 175
+    # new-condition items still need min_discount_pct to count as a "sale":
+    # min_discount_pct: 10
+
+  - name: Cloud Gateway (any open box)
+    keywords: [unifi, cloud gateway]
+    conditions: [open_box]
+    min_discount_pct: 15
+
+  - name: UniFi PoE switches on sale
+    keywords: [unifi, switch, poe]
+    exclude: [mount, bracket, rack ears]
+    conditions: [new]
+    min_discount_amount: 20
