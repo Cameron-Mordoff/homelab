@@ -8,6 +8,7 @@
 #   - hours per day, movies and TV
 #   - the five most watched movies and shows, as posters
 #   - how much was added and requested
+# Only the Movies and TV Shows libraries count, so home videos stay private.
 #
 # The card is an image: a small HTML page drawn by the Grafana image renderer,
 # which is a headless browser. The page is served for a few seconds on Docker's
@@ -112,8 +113,9 @@ if not PRINT:
 # ----------------------------- what was watched ------------------------------
 for attempt in range(3):
     try:
-        reply = json.loads(tautulli("get_history", after=start - timedelta(days=1), before=end, length=10000))["response"]
-        history = reply["data"]["data"]
+        # One library at a time: home videos are "movies" to Plex too, and must never be named here
+        history = [h for section in (E["MOVIE_SECTION"], E["TV_SECTION"]) for h in json.loads(tautulli(
+            "get_history", section_id=section, after=start - timedelta(days=1), before=end, length=10000))["response"]["data"]["data"]]
         break
     except (OSError, ValueError, KeyError, TypeError) as err:
         if attempt == 2:

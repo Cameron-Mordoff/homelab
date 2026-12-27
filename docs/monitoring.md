@@ -51,7 +51,7 @@ split by **what you should do about it**, so only one of them needs to reach a p
 | `#critical` | Owner only. Server down (healthchecks.io), disk/array/cache alerts (Unraid), backup errors (Backrest), core services down (Uptime Kuma), AP or switch offline (Grafana), Plex down | push |
 | `#warnings` | Owner only. Internet latency or loss (Grafana), secondary services down, lasting Radarr/Sonarr problems (`arr-health.sh`), Plex remote access, new streaming device | - |
 | `#status` | One live status card, edited every 5 minutes (`discord-status.sh`) | - |
-| `#weekly` | `weekly-summary.sh`: a recap image with hours watched, a daily chart, the most watched posters and what was added | - |
+| `#weekly` | `weekly-summary.sh`: a recap image with hours watched, a daily chart, the most watched posters and what was added. In the first week of January also `year-review.sh`, the same for the whole year | - |
 | `#server-reports` | Owner only. The full health report and security audit, every week (findings also go to `#critical`) | - |
 | `#updates` | Container image updates (Diun), Plex updates | - |
 | `#new-on-plex`, `#now-playing`, `#downloads` | Tautulli and Radarr/Sonarr activity | - |
