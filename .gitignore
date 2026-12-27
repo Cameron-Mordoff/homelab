@@ -27,6 +27,9 @@ desktop-widgets/Homelab/@Resources/Local.inc
 desktop-widgets/Homelab/@Resources/Posters/
 desktop-widgets/Homelab/@Resources/Bin/*.exe
 
+# living-ocean: your location
+living-ocean/local.js
+
 # Python
 __pycache__/
 *.pyc

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Living Ocean</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1016; }
+  canvas { display: block; width: 100vw; height: 100vh; opacity: 0; transition: opacity 1.5s; }
+  p { position: absolute; inset: auto 0 40% 0; margin: 0; text-align: center; font: 16px "Segoe UI", sans-serif; color: #aaa; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<p id="note" hidden></p>
+<script src="local.example.js"></script>
+<script src="local.js"></script>
+<script src="stars.js"></script>
+<script src="astro.js"></script>
+<script src="weather.js"></script>
+<script src="shaders.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

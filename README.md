@@ -224,6 +224,7 @@ scripts have fallen behind the repo and updates them, keeping the server's `DRY_
 | [`book-requests/`](book-requests) | Discord bot for ebook requests and Send to Kindle | Service |
 | [`media-requests/`](media-requests) | Discord bot for movie and show requests through Seerr: search, artwork, season picker | Service |
 | [`desktop-widgets/`](desktop-widgets) | Rainmeter widgets for a Windows desktop: server health, a rack with live drive lights, Plex, coming up, internet, PC, weather and tides | Skins |
+| [`living-ocean/`](living-ocean) | Live wallpaper for Wallpaper Engine: the sea with the real sun, stars, weather, swell and tide | Wallpaper |
 | [`deal-monitor/`](deal-monitor) | Open-box and sale price watcher | Service |
 
 </details>

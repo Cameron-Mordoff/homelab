@@ -1,0 +1,21 @@
+{
+  "contentrating": "Everyone",
+  "description": "The sea from a bluff, as it is right now: real sun, moon and stars, live weather and swell, and the real tide on the sand.",
+  "file": "index.html",
+  "general": {
+    "properties": {
+      "side": { "index": 0, "order": 100, "text": "This monitor shows", "type": "combo", "value": "auto",
+        "options": [ { "label": "Automatic", "value": "auto" }, { "label": "The middle (one monitor)", "value": "single" }, { "label": "The left half", "value": "left" }, { "label": "The right half", "value": "right" } ] },
+      "weather": { "index": 1, "order": 101, "text": "Weather", "type": "combo", "value": "live",
+        "options": [ { "label": "Live", "value": "live" }, { "label": "Clear", "value": "clear" }, { "label": "A few clouds", "value": "fair" }, { "label": "Overcast", "value": "cloudy" }, { "label": "Fog", "value": "fog" }, { "label": "Rain", "value": "rain" }, { "label": "Storm", "value": "storm" } ] },
+      "timelapse": { "index": 2, "order": 102, "text": "Time-lapse: a day in 3 minutes", "type": "bool", "value": false },
+      "fps": { "index": 3, "order": 103, "text": "Frames per second", "type": "combo", "value": "30",
+        "options": [ { "label": "15", "value": "15" }, { "label": "30", "value": "30" }, { "label": "60", "value": "60" } ] },
+      "sharpness": { "index": 4, "order": 104, "text": "Sharpness (lower uses less power)", "type": "slider", "min": 0.5, "max": 1, "step": 0.05, "fraction": true, "precision": 2, "value": 1 }
+    }
+  },
+  "preview": "preview.jpg",
+  "tags": [ "Nature" ],
+  "title": "Living Ocean",
+  "type": "web"
+}
