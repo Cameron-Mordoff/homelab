@@ -1,0 +1,5 @@
+{
+  "on_newdevice": {"embeds": [{"color": 2271160, "title": "New device on Plex", "description": "**{user}** watched on {player}, using {product}.", "footer": {"text": "Tautulli · {location!u} · {ip_address}"}}]},
+  "on_extdown": {"embeds": [{"color": 16758344, "title": "Plex can’t be reached from outside", "description": "Streaming at home still works. {remote_access_reason}", "footer": {"text": "Tautulli"}}]},
+  "on_extup": {"embeds": [{"color": 3527577, "title": "Plex can be reached from outside again", "footer": {"text": "Tautulli"}}]}
+}

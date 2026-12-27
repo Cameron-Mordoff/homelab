@@ -5,14 +5,19 @@
 # For every Seerr request that's still being processed, the "Andromeda Requests"
 # bot (Doplarr's bot) DMs the requester ONE message and keeps editing it:
 #
-#   VisionQuest (2026) - Season 1        ▰▰▰▱▱▱▱▱▱▱ 3/8 on Plex
-#   ✅ On Plex      E01-E03
-#   ⬇️ Downloading  E04 82% · E05 40%    done in 12 minutes
-#   📅 Not out yet  next E07 Nov 4
+#   YOUR REQUEST
+#   VisionQuest (2026)                                  [poster]
+#   Season 1 · 3 of 8 episodes ready
+#   ━━━━━━━━────────────
+#   Ready        Episodes 1–3
+#   Downloading  Episodes 4–5, 61%, ready in 12 minutes
+#   Next         Episode 6, Friday, November 4
+#   [Watch on Plex] [Request something else]
 #
 # Edits don't notify, so the requester gets exactly two pings: the first card,
-# and a short "it's ready" message when everything that has aired is on Plex
-# (again for each later episode of an airing show). If someone has DMs from
+# and a short "ready to watch" message when everything that has aired is on Plex
+# (again for each later episode of an airing show). That one is an ordinary text
+# message, so phones show the title in the notification. If someone has DMs from
 # server members turned off, the card goes to FALLBACK_CHANNEL_ID with a mention.
 #
 # Data: Seerr (who asked for what + their Discord ID, set under the user's
@@ -28,26 +33,29 @@
 #   DISCORD_BOT_TOKEN="..."            # same token as the Doplarr container
 #   WARN_CHANNEL_ID="..."              # #warnings
 #   FALLBACK_CHANNEL_ID="..."          # #requests
-#   SEERR_PUBLIC_URL="https://..."     # optional: card title links there + "browse more" line
+#   SEERR_PUBLIC_URL="https://..."     # optional: the "Request something else" button
+# Anything in CONFIG below can be overridden there too.
 # =============================================================================
 
 # ----------------------------- CONFIG ---------------------------------------
-CONF_FILE="/boot/config/plugins/user.scripts/request-status.conf"
+CONF_FILE="${CONF_FILE:-/boot/config/plugins/user.scripts/request-status.conf}"
 STATE_DIR="/mnt/user/appdata/request-status"   # one JSON per tracked request (rewritten often - not flash)
 
 SEERR_URL="http://localhost:5055"
 SEERR_SETTINGS="/mnt/user/appdata/seerr/settings.json"
 RADARR_URL="http://localhost:7878"
 SONARR_URL="http://localhost:8989"
+PLEX_URL="http://localhost:32400"       # only asked for its server id, for the Watch on Plex link
 RADARR_CONFIG="/mnt/user/appdata/radarr/config.xml"
 SONARR_CONFIG="/mnt/user/appdata/sonarr/config.xml"
 
 SKIP_USERS="1"              # Seerr user ids that never get DMs (1 = admin)
 STALL_HOURS=24              # aired + requested this long with no release -> warn
+ADMIN_NAME="Cam"            # "... has been told", when a download has a problem
 DRY_RUN=false               # true = print the cards, send nothing, save nothing
 
 DISCORD_API="https://discord.com/api/v10"
-UA="User-Agent: DiscordBot (https://github.com/Cameron-Mordoff/homelab, 1.0)"   # Discord 403s without it
+UA="User-Agent: DiscordBot (https://github.com, 1.0)"   # Discord 403s without it
 HC_KEY_FILE="/boot/config/plugins/user.scripts/healthchecks.key"   # project ping key
 HC_SLUG="request-status"
 # -----------------------------------------------------------------------------
@@ -95,81 +103,100 @@ NOW=$(date +%s)
 # ---------------------------------------------------------------------------
 # Turns {items, ...} into the card + flags. Each item is one episode (or the
 # movie): {s, e, cat, pct, eta, air, note}, cat = ready | downloading |
-# importing | problem | searching | upcoming.
+# importing | problem | searching | upcoming. The card is Components V2.
 # ---------------------------------------------------------------------------
 RENDER='
 def pad: tostring | if length < 2 then "0" + . else . end;
-def lbl: if .s == null then "" elif $multi then "S\(.s|pad)E\(.e|pad)" else "E\(.e|pad)" end;
-def ranges: reduce .[] as $i ([];
-        if length > 0 and .[-1].b.s == $i.s and .[-1].b.e + 1 == $i.e then .[-1].b = $i else . + [{a: $i, b: $i}] end)
-    | map(if .a == .b then (.a|lbl) else "\(.a|lbl)–\(.b|lbl)" end)
-    | if length > 12 then .[:12] + ["…"] else . end | join(", ");
-def ts($t; $f): "<t:\($t):\($f)>";          # Discord renders it in the viewer timezone
+def lbl: if .s == null then "" elif $multi then "S\(.s|pad)E\(.e|pad)" else "E\(.e|pad)" end;   # kept in the state files
+def md: tostring | gsub("(?<c>[\\\\*_~`|>#\\[\\]])"; "\\\(.c)");
 def cat($c): [.[] | select(.cat == $c)];
+def span: sort | reduce .[] as $n ([]; if length > 0 and .[-1][1] + 1 == $n then .[-1][1] = $n else . + [[$n, $n]] end)
+    | map(if .[0] == .[1] then "\(.[0])" else "\(.[0])–\(.[1])" end) | join(", ");
+def word($w): "\($w)\(if length == 1 then "" else "s" end) \(span)";            # [1,2,3] -> "Episodes 1–3"
+# Episodes in words. With several seasons, complete ones collapse: "Seasons 1–2, Season 3 Episodes 1–4"
+def names($size): if $movie then "Movie" elif $multi | not then map(.e) | word("Episode") else
+    group_by(.s) as $g
+    | [$g[] | select(length == $size[.[0].s | tostring]) | .[0].s] as $whole
+    | [(if ($whole | length) > 0 then $whole | word("Season") else empty end),
+       ($g[] | select(length != $size[.[0].s | tostring]) | "Season \(.[0].s) " + (map(.e) | word("Episode")))] | join(", ") end;
+def day: strflocaltime(if . - $now > 300 * 86400 then "%B %-d, %Y" else "%A, %B %-d" end);
+def bar($part; $all): (if $all > 0 then $part * 20 / $all | floor else 0 end
+    | if . == 0 and $part > 0 then 1 else . end) as $f
+    | "`" + ([range($f)] | map("━") | join("")) + ([range(20 - $f)] | map("─") | join("")) + "`";
+def text: {type: 10, content: .};
+def told: "\($admin) has been told.";
 
 (.items | sort_by(.s, .e)) as $it
+| ($it | group_by(.s) | map({key: (.[0].s | tostring), value: length}) | from_entries) as $size
 | ($it | cat("ready")) as $ready | ($it | cat("downloading")) as $dl | ($it | cat("importing")) as $imp
 | ($it | cat("problem")) as $prob | ($it | cat("searching")) as $srch | ($it | cat("upcoming")) as $up
 | [$srch[] | select(($now - ([$m.created, (.air // 0)] | max)) > $stall * 3600)] as $stalled
 | ($dl + $imp + $prob + $srch | length == 0) and ($ready | length > 0) as $done
-| ($dl | map(.eta // empty) | max) as $eta
-| ($up | map(.air // empty) | min) as $next
-| ($m.type == "movie") as $movie
-| ($m.title + (if $m.year then " (\($m.year))" else "" end)
-   + (if $movie then "" elif $multi then " — Seasons \($m.seasons | map(tostring) | join(", "))"
-      else " — Season \($m.seasons[0])" end)) as $title
+| ($done and ($up | length) == 0) as $complete
+| (if ($dl | length) > 0 then ($dl | map(.pct // 0) | add / length | floor) else 0 end) as $pct
+| ($dl | map(.eta // empty) | max | if . and . > $now + 60 then ", ready <t:\(.):R>" else "" end) as $eta
+| ($up | min_by(.air // 1e12)) as $next
+| ($m.title + (if $m.year then " (\($m.year))" else "" end)) as $name
+| (if $movie then "" else $m.seasons | word("Season") end) as $seasons
+| [$ready[] | select(lbl as $l | $pinned | any(. == $l) | not)] as $new
+| (if $movie then "" elif $complete and ($new | length) == ($ready | length) then $seasons else $new | names($size) end) as $what
 | {
     done: $done,
     ready: [$ready[] | lbl],
+    ping: (if $done and ($new | length) > 0 then
+        "**\($name | md)**" + (if $movie then " is" else ": \($what) " + (if $what | test("s |, ") then "are" else "is" end) end) + " ready to watch."
+      else null end),
     # One line per distinct error, episodes collapsed to ranges, help-page URLs dropped
-    warn: ([ ($prob | group_by(.note) | .[]
-                | "• " + (if $movie then "Download" else ranges end) + ": "
+    warn: ([ ($prob | group_by(.note) | .[] | "• \(names($size)): "
                   + ((.[0].note // "download problem") | sub("\\s*-?\\s*https?://\\S+"; ""))),
-            (if ($stalled | length) > 0 then "• " + (if $movie then "Movie" else ($stalled | ranges) end)
-                + ": no release found after \($stall)h" else empty end) ] | join("\n")),
+            (if ($stalled | length) > 0 then "• \($stalled | names($size)): no release found after \($stall)h" else empty end) ] | join("\n")),
     # One key per episode+problem: re-warn only when a new one shows up, so a
     # problem that flaps (gone one run, back the next) or a growing range does not repost
     warnkeys: ([$prob[] | "\(.s):\(.e):\(.note // "")"] + [$stalled[] | "\(.s):\(.e):stall"]),
-    title: $title,
-    embed: ({
-      title: $title,
-      color: (if $done then 3066993 elif ($prob + $stalled | length) > 0 then 15105570 else 3447003 end),
-      footer: {text: (if $done then "All done — enjoy!" else "Updates every 10 min · request #\($m.rid)" end)}
-    }
-    + (if $m.url then {url: $m.url} else {} end)
-    + (if $m.poster then {thumbnail: {url: $m.poster}} else {} end)
-    + if $movie then {
-        description: (
-          if ($ready | length) > 0 then "✅ **On Plex** — ready to watch."
-          elif ($imp | length) > 0 then "⏳ **Finishing up** — downloaded, being added to Plex now."
-          elif ($dl | length) > 0 then "⬇️ **Downloading** — \($dl[0].pct // 0)%" + (if $eta then " · done \(ts($eta; "R"))" else "" end)
-          elif ($prob | length) > 0 then "⚠️ **Hit a snag** — the download had a problem. Cam has been told and it will be retried."
-          elif ($up | length) > 0 then "📅 **Not out yet** — " + (if $next then "expected \(ts($next; "D")); " else "" end)
-                                       + "it will download as soon as it is released."
-          else "🔎 **Searching** — no release found yet, still looking."
-               + (if ($stalled | length) > 0 then " Cam has been told." else "" end) end)
-      } else {
-        description: (($it | length) as $n | ($ready | length) as $r | ($n | if . > 0 then ($r * 10 / .) | floor else 0 end) as $f
-          | ([range($f)] | map("🟩") | join("")) + ([range(10 - $f)] | map("⬜") | join("")) + "  **\($r)/\($n)** on Plex"),
-        fields: [
-          (if ($ready | length) > 0 then {name: "✅ On Plex (\($ready | length))", value: ($ready | ranges)} else empty end),
-          (if ($dl | length) > 0 then {name: "⬇️ Downloading (\($dl | length))",
-              value: (($dl | .[:10] | map("\(lbl) \(.pct // 0)%") | join(" · "))
-                      + (if ($dl | length) > 10 then " · +\(($dl | length) - 10) more" else "" end)
-                      + (if $eta then "\nAll done \(ts($eta; "R"))" else "" end))} else empty end),
-          (if ($imp | length) > 0 then {name: "⏳ Finishing up (\($imp | length))",
-              value: (($imp | ranges) + "\nDownloaded — being added to Plex now.")} else empty end),
-          (if ($prob | length) > 0 then {name: "⚠️ Hit a snag (\($prob | length))",
-              value: (($prob | ranges) + "\nThe download had a problem. Cam has been told and it will be retried.")} else empty end),
-          (if ($srch | length) > 0 then {name: "🔎 Searching (\($srch | length))",
-              value: (($srch | ranges) + "\nNo release found yet — still looking."
-                      + (if ($stalled | length) > 0 then " Cam has been told." else "" end))} else empty end),
-          (if ($up | length) > 0 then {name: "📅 Not out yet (\($up | length))",
-              value: ("Next: " + ($up | min_by(.air // 1e12) | lbl) + (if $next then " \(ts($next; "D"))" else "" end)
-                      + (if ($up | length) > 1 then " · \(($up | length) - 1) more after" else "" end)
-                      + "\nEach one downloads as soon as it airs.")} else empty end)
-        ]
-      } end)
+    title: ($name + (if $movie then "" else ", \($seasons)" end)),
+    card: ({
+      type: 17,
+      accent_color: (if $done then 3527577 elif ($prob + $stalled | length) > 0 then 16758344 elif $movie then 2271160 else 9399295 end),
+      components: ([
+        ( "-# \(if $complete then "READY TO WATCH" else "YOUR REQUEST" end)\n### \($name | md)\n"
+          + (if $movie then
+               if $done then "On Plex now"
+               elif ($imp | length) > 0 then "Finishing up"
+               elif ($dl | length) > 0 then "Downloading, \($pct)%\($eta)\n\(bar($pct; 100))"
+               elif ($prob | length) > 0 then "Delayed"
+               elif ($up | length) > 0 then "Not out yet"
+               else "Looking for it" end
+             elif ($it | length) == 0 then "\($seasons) · no episodes announced yet"
+             elif $complete then "\($seasons) · " + (if ($it | length) == 1 then "1 episode" else "all \($it | length) episodes" end) + " ready"
+             else "\($seasons) · \($ready | length) of \($it | length) episodes ready\n\(bar($ready | length; $it | length))" end)
+          | text
+          | if $m.poster then {type: 9, components: [.], accessory: {type: 11, media: {url: $m.poster}, description: ("\($name) poster"[:200])}} else . end ),
+        ( (if $movie then [
+               if $done then empty
+               elif ($imp | length) > 0 then "It has downloaded and is being added to Plex now."
+               elif ($dl | length) > 0 then empty
+               elif ($prob | length) > 0 then "The download had a problem. \(told)"
+               elif ($up | length) > 0 then (if $next.air then "Expected \($next.air | day). " else "" end) + "It downloads as soon as it’s released."
+               else "No good copy is available yet. The search continues by itself." + (if ($stalled | length) > 0 then " \(told)" else "" end) end
+             ] else [
+               (if ($ready | length) > 0 and ($complete | not) then "**Ready**  \($ready | names($size))" else empty end),
+               (if ($dl | length) > 0 then "**Downloading**  \($dl | names($size)), \($pct)%\($eta)" else empty end),
+               (if ($imp | length) > 0 then "**Finishing up**  \($imp | names($size)), being added to Plex now" else empty end),
+               (if ($prob | length) > 0 then "**Delayed**  \($prob | names($size)). The download had a problem. \(told)" else empty end),
+               (if ($srch | length) > 0 then "**Looking for**  \($srch | names($size)). No good copy is available yet."
+                    + (if ($stalled | length) > 0 then " \(told)" else "" end) else empty end),
+               (if ($up | length) > 0 then "**Next**  \([$next] | names({})), " + (if $next.air then $next.air | day else "date not announced" end)
+                    + (if ($up | length) > 1 then ", then \(($up | length) - 1) more" else "" end) else empty end)
+             ] end)
+          | if length > 0 then {type: 14}, (join("\n") | text) else empty end ),
+        ( "-# " + (if $complete then "This request is complete."
+                   elif $done then "You’ll get a message when a new episode is ready."
+                   else "This updates by itself. You’ll get a message when it’s ready." end) | text ),
+        ( [ (if $plex != "" and ($ready | length) > 0 then {type: 2, style: 5, label: "Watch on Plex", url: $plex} else empty end),
+            (if $home != "" then {type: 2, style: 5, label: "Request something else", url: $home} else empty end) ]
+          | if length > 0 then {type: 1, components: .} else empty end )
+      ])
+    })
   }'
 
 # Sonarr/Radarr queue record -> category
@@ -180,6 +207,10 @@ CLASSIFY='def classify: if (.trackedDownloadStatus // "ok") != "ok"
           def epoch: if . then sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601 else null end;
           def pct: if (.size // 0) > 0 then (100 - .sizeleft * 100 / .size) | floor else 0 end;
           def note: ([.statusMessages[]?.messages[]?] + [.errorMessage // empty] | first) // null;'
+
+# Watch on Plex links need the server's id. Remembered, so a restart of Plex doesn't drop the button.
+PLEX_ID=$(curl -sf -m 10 -H 'Accept: application/json' "$PLEX_URL/identity" | jq -r '.MediaContainer.machineIdentifier // empty')
+if [[ -n "$PLEX_ID" ]]; then [[ "$DRY_RUN" == true ]] || echo "$PLEX_ID" > "$STATE_DIR/.plex-id"; else PLEX_ID=$(cat "$STATE_DIR/.plex-id" 2>/dev/null); fi
 
 # ------------------------------- Requests -----------------------------------
 PROC=$(seerr "request?filter=processing&take=100&sort=added") || die "Seerr unreachable"
@@ -201,8 +232,9 @@ for rid in $RIDS; do
         r=$(seerr "request/$rid") || { log "#$rid: gone from Seerr - forgetting it"; rm -f "$SF"; continue; }
         [[ "$(jq -r '.media.status' <<<"$r")" == 5 ]] || { log "#$rid: no longer processing - forgetting it"; rm -f "$SF"; continue; }
     fi
-    IFS=$'\t' read -r uid type ext tmdb created < <(jq -r '[.requestedBy.id, .type, (.media.externalServiceId // ""),
-        .media.tmdbId, (.createdAt | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601)] | @tsv' <<<"$r")
+    # "|", not a tab: read drops empty fields between tabs, and a new request has no external id yet
+    IFS='|' read -r uid type ext tmdb created rkey < <(jq -r '[.requestedBy.id, .type, (.media.externalServiceId // ""),
+        .media.tmdbId, (.createdAt | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601), (.media.ratingKey // "")] | join("|")' <<<"$r")
     [[ " $SKIP_USERS " == *" $uid "* ]] && continue
     did=$(discord_id "$uid")
     [[ -n "$did" ]] || { log "#$rid: Seerr user $uid has no Discord ID - skipping"; continue; }
@@ -240,33 +272,30 @@ for rid in $RIDS; do
                 note: ($q[0] | if . then note else null end)}]' <<<"$mv")
     fi
 
-    url=""; [[ -n "${SEERR_PUBLIC_URL:-}" ]] && url="${SEERR_PUBLIC_URL%/}/$type/$tmdb"
-    meta=$(jq -c --arg rid "$rid" --arg type "$type" --argjson seasons "$seasons" --argjson created "$created" --arg url "$url" \
-        '{rid: $rid, type: $type, seasons: $seasons, created: $created, url: (if $url == "" then null else $url end),
-          title: .title, year: (if .year == "" then null else .year end), poster: .poster}' <<<"$st")
+    plex=""; [[ -n "$PLEX_ID" && -n "$rkey" ]] && plex="https://app.plex.tv/desktop#!/server/$PLEX_ID/details?key=%2Flibrary%2Fmetadata%2F$rkey"
+    meta=$(jq -c --argjson seasons "$seasons" --argjson created "$created" \
+        '{seasons: $seasons, created: $created, title: .title, year: (if .year == "" then null else .year end), poster: .poster}' <<<"$st")
     out=$(jq -c -n --argjson items "$items" --argjson m "$meta" --argjson now "$NOW" --argjson stall "$STALL_HOURS" \
-        --argjson multi "$(jq 'length > 1' <<<"$seasons")" \
+        --argjson multi "$(jq 'length > 1' <<<"$seasons")" --argjson movie "$([[ "$type" == movie ]] && echo true || echo false)" \
+        --argjson pinned "$(jq -c '.pinged // []' <<<"$st")" --arg plex "$plex" --arg home "${SEERR_PUBLIC_URL:-}" --arg admin "$ADMIN_NAME" \
         '{items: $items} | '"$RENDER") || { log "#$rid: render failed"; FAILED=1; continue; }
     title=$(jq -r '.title' <<<"$out")
-    hash=$(jq -cS '.embed' <<<"$out" | md5sum | cut -c1-32)
+    hash=$(jq -cS '.card' <<<"$out" | md5sum | cut -c1-32)
 
     if [[ "$DRY_RUN" == true ]]; then
-        log "#$rid $title -> Discord $did"; jq '.embed' <<<"$out"; continue
+        log "#$rid $title -> Discord $did"; jq '{card, ping, warn}' <<<"$out"; continue
     fi
 
     # ---- the card: post once, then edit in place (re-post if it was deleted)
-    # timestamp = when the status last changed (added after hashing, so it doesn't force an edit every run)
-    msg=$(jq -c --argjson e "$(jq -c --arg ts "$(date -u +%FT%TZ)" '.embed + {timestamp: $ts}' <<<"$out")" --arg home "${SEERR_PUBLIC_URL:-}" --arg rc "${FALLBACK_CHANNEL_ID:-}" -n \
-        '{content: ("Here’s the status of your request — this message keeps itself up to date."
-                    + (if $home != "" then "\nWant something else? Use `/request` in "
-                         + (if $rc != "" then "<#\($rc)>" else "#requests" end)
-                         + " or browse <\($home)> (sign in with Plex)." else "" end)),
-          embeds: [$e]}')
+    # content/embeds are nulled so cards posted by the older, embed-based version convert on edit
+    msg=$(jq -c '{flags: 32768, allowed_mentions: {parse: []}, components: [.card]}' <<<"$out")
     ch=$(jq -r '.channel // empty' <<<"$st"); mid=$(jq -r '.message // empty' <<<"$st")
     if [[ -n "$mid" && "$hash" != "$(jq -r '.hash // empty' <<<"$st")" ]]; then
-        code=$(discord PATCH "/channels/$ch/messages/$mid" "$msg")
+        code=$(discord PATCH "/channels/$ch/messages/$mid" "$(jq -c '. + {content: null, embeds: []}' <<<"$msg")")
         [[ "$code" == 404 ]] && mid=""
-        [[ "$code" == 200 || "$code" == 404 ]] || { log "#$rid: editing card failed ($code)"; FAILED=1; }
+        [[ "$code" == 200 || "$code" == 404 ]] || {
+            log "#$rid: editing card failed ($code), trying again next run"; FAILED=1
+            hash=$(jq -r '.hash // empty' <<<"$st"); }
     fi
     if [[ -z "$mid" ]]; then
         ch=""
@@ -275,7 +304,7 @@ for rid in $RIDS; do
         if [[ -z "$mid" && -n "${FALLBACK_CHANNEL_ID:-}" ]]; then      # DMs closed (50007) -> public channel
             log "#$rid: DM to $did failed - using fallback channel"
             ch=$FALLBACK_CHANNEL_ID
-            mid=$(say "$ch" "$(jq -c --arg u "$did" '.content = "<@\($u)> " + .content | .allowed_mentions = {users: [$u]}' <<<"$msg")")
+            mid=$(say "$ch" "$(jq -c --arg u "$did" '.components = [{type: 10, content: "<@\($u)>"}] + .components | .allowed_mentions = {users: [$u]}' <<<"$msg")")
         fi
         [[ -n "$mid" ]] || { log "#$rid: could not post card ($(head -c 200 "$WORK/resp"))"; FAILED=1; continue; }
         log "#$rid: card posted for $title"; SENT=$((SENT + 1))
@@ -283,19 +312,15 @@ for rid in $RIDS; do
     st=$(jq -c --arg ch "$ch" --arg mid "$mid" --arg h "$hash" '. + {channel: $ch, message: $mid, hash: $h}' <<<"$st")
 
     # ---- the ping: a NEW message (edits don't notify) when everything aired is on Plex
-    if [[ "$(jq -r '.done' <<<"$out")" == true ]]; then
-        new=$(jq -c --argjson st "$st" '.ready - ($st.pinged // [])' <<<"$out")
-        if [[ "$new" != "[]" ]]; then
-            text=$(jq -r --argjson new "$new" --arg t "$title" \
-                'if (.ready | length) == ($new | length) or $new == [""] then "✅ **\($t)** is ready on Plex — enjoy!"
-                 else "✅ **\($t)**: \($new | join(", ")) " + (if ($new | length) == 1 then "is" else "are" end) + " now on Plex." end' <<<"$out")
-            pmsg=$(jq -nc --arg c "$text" '{content: $c}')
-            [[ "$ch" == "${FALLBACK_CHANNEL_ID:-}" ]] && pmsg=$(jq -c --arg u "$did" '.content = "<@\($u)> " + .content | .allowed_mentions = {users: [$u]}' <<<"$pmsg")
-            if [[ -n "$(say "$ch" "$pmsg")" ]]; then
-                st=$(jq -c --argjson r "$(jq -c '.ready' <<<"$out")" '.pinged = $r' <<<"$st"); log "#$rid: ready ping sent"
-            else
-                log "#$rid: ready ping failed"; FAILED=1
-            fi
+    text=$(jq -r '.ping // empty' <<<"$out")
+    if [[ -n "$text" ]]; then
+        pmsg=$(jq -nc --arg c "$text" --arg plex "$plex" '{content: $c} + (if $plex != "" then
+            {components: [{type: 1, components: [{type: 2, style: 5, label: "Watch on Plex", url: $plex}]}]} else {} end)')
+        [[ "$ch" == "${FALLBACK_CHANNEL_ID:-}" ]] && pmsg=$(jq -c --arg u "$did" '.content = "<@\($u)> " + .content | .allowed_mentions = {users: [$u]}' <<<"$pmsg")
+        if [[ -n "$(say "$ch" "$pmsg")" ]]; then
+            st=$(jq -c --argjson r "$(jq -c '.ready' <<<"$out")" '.pinged = $r' <<<"$st"); log "#$rid: ready ping sent"
+        else
+            log "#$rid: ready ping failed"; FAILED=1
         fi
     fi
 
@@ -307,7 +332,8 @@ for rid in $RIDS; do
     newkeys=$(jq -c --argjson st "$st" '.warnkeys - $st.warnkeys' <<<"$out")
     if [[ -n "$warn" && "$newkeys" != "[]" && -n "${WARN_CHANNEL_ID:-}" ]]; then
         who=$(jq -r '.requestedBy.displayName' <<<"$r")
-        if say "$WARN_CHANNEL_ID" "$(jq -nc --arg c "⚠️ **#$rid · $title** · $who"$'\n'"$warn" '{content: $c}')" >/dev/null; then
+        if say "$WARN_CHANNEL_ID" "$(jq -nc --arg t "$title needs a look" --arg w "$warn" --arg f "Request $rid from $who" \
+                '{embeds: [{title: $t[:250], description: ($w | gsub("(?m)^• "; "- ")), color: 16758344, footer: {text: $f}}]}')" >/dev/null; then
             log "#$rid: warned - $warn"
             st=$(jq -c --argjson k "$newkeys" '.warnkeys = (.warnkeys + $k | unique)' <<<"$st")
         fi

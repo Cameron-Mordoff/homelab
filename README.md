@@ -155,7 +155,9 @@ scripts have fallen behind the repo and updates them, keeping the server's `DRY_
 |---|---|---|---|
 | [`health-report.sh`](unraid/health-report.sh) | Disks, space, parity, backups and containers in one report | Weekly | Report, `--print` |
 | [`security-audit.sh`](unraid/security-audit.sh) | Security rules, plus drift from the accepted baseline | Weekly | Report, `--print` |
-| [`weekly-summary.sh`](unraid/weekly-summary.sh) | What the server was used for this week | Weekly | Report, `--print` |
+| [`weekly-summary.sh`](unraid/weekly-summary.sh) | Draws a recap of the week: hours watched, plays, a daily chart and the most watched posters | Weekly | Report, `--print` |
+| [`arr-health.sh`](unraid/arr-health.sh) | One Discord card per lasting Radarr/Sonarr problem, edited when it clears | Every 10 min | Report, `--print` |
+| [`notify-discord-agent.sh`](unraid/notify-discord-agent.sh) | Readable Unraid notifications in Discord, replaces the stock agent | On event | Live |
 | [`discord-status.sh`](unraid/discord-status.sh) | One live status card, edited in place | Every 5 min | Live |
 | [`request-status.sh`](unraid/request-status.sh) | Messages each requester a progress card | Every 10 min | Live, switch |
 | [`heartbeat.sh`](unraid/heartbeat.sh) | Tells healthchecks.io the server is alive | Every 5 min | Live |
@@ -190,6 +192,7 @@ scripts have fallen behind the repo and updates them, keeping the server's `DRY_
 | [`Compare-UnraidScripts.ps1`](unraid/Compare-UnraidScripts.ps1) | Shows where the server's scripts differ from this repo, and updates the ones that are behind | Preview, `-Apply` |
 | [Tdarr plugin](tdarr/Tdarr_Plugin_hl01_Keep_English_And_Original.js) | Drops unwanted audio and subtitle tracks without re-encoding | Live |
 | [Tdarr preview](tdarr/preview-language-cleanup.js) | Shows what the plugin would change across the library | Report |
+| [`new-on-plex.py`](tautulli/new-on-plex.py) | Tautulli script that announces new movies and episodes in Discord with Plex artwork and buttons | Live, `--print` |
 | [`book-requests/`](book-requests) | Discord bot for ebook requests and Send to Kindle | Service |
 | [`deal-monitor/`](deal-monitor) | Open-box and sale price watcher | Service |
 

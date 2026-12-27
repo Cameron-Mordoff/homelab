@@ -302,13 +302,14 @@ if $FIRST_RUN || [ "$MODE" = accept ]; then
 fi
 
 DESC=$(printf '%s' "${ISSUES:-All checks passed.}" | paste -sd ';' | sed 's/;/; /g' | cut -c1-900)
-MSG=$(printf '%s' "$REPORT" | awk '{printf "%s\\n", $0}')
-"$NOTIFY" -e "Security audit" -s "$SUBJECT" -d "$DESC" -m "$MSG" -i "$LEVEL"
+"$NOTIFY" -e "Security audit" -s "$SUBJECT" -d "$DESC" -i "$LEVEL"
 
-if [ -n "$DISCORD_REPORT_WEBHOOK" ] && [ "$LEVEL" = normal ]; then
-    body=$(printf '%s' "$REPORT" | cut -c1-4000)
-    jq -n --arg t "$SUBJECT" --arg d "$body" --arg h "$(hostname)" \
-        '{username: "Security audit", embeds: [{title: $t, description: ("```\n" + $d + "\n```"), color: 3066993, footer: {text: $h}}]}' \
+# The full report goes to the reports channel every week, the notification only carries the findings.
+if [ -n "$DISCORD_REPORT_WEBHOOK" ]; then
+    case "$LEVEL" in alert) color=16739194 ;; warning) color=16758344 ;; *) color=3527577 ;; esac
+    body=$(printf '%s' "${ISSUES:+$ISSUES$'\n'}$REPORT" | cut -c1-4000)
+    jq -n --arg t "$SUBJECT" --arg d "$body" --argjson c "$color" --arg h "$(hostname)" \
+        '{embeds: [{title: $t, description: ("```\n" + $d + "\n```"), color: $c, footer: {text: $h}}]}' \
       | curl -s -m 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d @- "$DISCORD_REPORT_WEBHOOK" \
       | grep -q '^2' || echo "WARN: posting report to Discord failed" >&2
 fi

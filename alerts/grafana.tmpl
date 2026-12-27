@@ -1,0 +1,5 @@
+{{/* Grafana > Alerting > Contact points > Discord. Title: {{ template "discord.title" . }}  Message: {{ template "discord.text" . }}
+     The text is the rule's own "summary" annotation: what it means and what to check. */}}
+{{ define "discord.title" }}{{ if eq .Status "resolved" }}Solved: {{ end }}{{ .CommonLabels.alertname }}{{ end }}
+{{ define "discord.text" }}{{ range .Alerts }}{{ if eq .Status "firing" }}{{ .Annotations.summary }}{{ else }}It lasted {{ reReplaceAll "m0s$" "m" (reReplaceAll "\\.[0-9]+s$" "s" (.EndsAt.Sub .StartsAt).String) }}.{{ end }}
+{{ end }}{{ end }}

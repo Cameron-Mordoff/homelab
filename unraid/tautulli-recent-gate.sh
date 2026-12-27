@@ -26,7 +26,8 @@
 
 # ----------------------------- CONFIG ---------------------------------------
 TAUTULLI_DB="/mnt/user/appdata/tautulli/tautulli.db"
-NOTIFIER_IDS="39"           # space-separated; 39 = #new-on-plex webhook
+NOTIFIER_IDS="43 39"        # space-separated; 43 = #new-on-plex card (tautulli/new-on-plex.py),
+                            # 39 = the old webhook, off but kept ready to switch back
 DATE_FMT="+%m-%d-%Y"        # must match Tautulli's date_format (MM-DD-YYYY)
 DRY_RUN=false
 

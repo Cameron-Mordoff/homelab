@@ -163,10 +163,10 @@ radarr() {
             log "  owned by radarr-regrab.sh - skipping"; continue
         fi
         if [[ -z "$MID" ]]; then
-            report "$SKEY:notify" "❓ **Radarr** \`$RNAME\` - no movie linked ($MSGS). Needs a look."; continue
+            report "$SKEY:notify" "**Needs a look:** Radarr can’t tell which movie \`$RNAME\` is. $MSGS"; continue
         fi
         if grep -qiE "$TRANSIENT_RE" <<<"$MSGS"; then
-            report "$SKEY:notify" "⚠️ **Radarr** \`$RNAME\` - import error, not touched: $MSGS"; continue
+            report "$SKEY:notify" "**Needs a look:** Radarr couldn’t import \`$RNAME\`. $MSGS"; continue
         fi
         (( AGE < STUCK_MINUTES )) && { log "  waiting (${STUCK_MINUTES}m grace)"; continue; }
         (( ACTIONS >= MAX_ACTIONS )) && { log "  action cap ($MAX_ACTIONS) reached - next run"; continue; }
@@ -177,7 +177,7 @@ radarr() {
 
         # DROP: not an upgrade over a file we already have - nothing is missing.
         if [[ "$HASFILE" == true ]] && grep -qiE "$UPGRADE_RE" <<<"$MSGS"; then
-            report "$SKEY:drop" "🧹 **$LABEL** - dropped \`$RNAME\` (not an upgrade over the existing file)."
+            report "$SKEY:drop" "**$LABEL:** removed \`$RNAME\`, the file you have is as good or better."
             [[ "$DRY_RUN" == false ]] && { app_del "$RADARR_URL" "$K" "queue/$QID?removeFromClient=true&blocklist=false&skipRedownload=true" || FAILED=1; }
             ACTIONS=$((ACTIONS+1)); continue
         fi
@@ -221,7 +221,7 @@ radarr() {
         fi
 
         if [[ -z "$WHY" ]]; then
-            report "$SKEY:import" "✅ **$LABEL** - imported \`$RNAME\` (name, year and runtime ${MINS}/$(jq -r .runtime <<<"$MOVIE") min all check out)."
+            report "$SKEY:import" "**$LABEL:** imported \`$RNAME\`. Name, year and runtime (${MINS} of $(jq -r .runtime <<<"$MOVIE") min) match."
             if [[ "$DRY_RUN" == false ]]; then
                 app_post "$RADARR_URL" "$K" "command" "$(jq -c --argjson mid "$MID" --arg did "$DID" '
                     {name: "ManualImport", importMode: "auto",
@@ -231,7 +231,7 @@ radarr() {
             fi
         else
             # RESEARCH: provably wrong or unverifiable - bin it, search again.
-            report "$SKEY:research" "🔁 **$LABEL** - blocklisted \`$RNAME\` and searching again: $WHY."
+            report "$SKEY:research" "**$LABEL:** rejected \`$RNAME\` and searching for another copy. $WHY."
             if [[ "$DRY_RUN" == false ]]; then
                 app_del "$RADARR_URL" "$K" "queue/$QID?removeFromClient=true&blocklist=true&skipRedownload=true" \
                   && app_post "$RADARR_URL" "$K" "command" "{\"name\":\"MoviesSearch\",\"movieIds\":[$MID]}" || FAILED=1
@@ -271,10 +271,10 @@ sonarr() {
         log "Sonarr: stuck ${AGE}m: $RNAME - $MSGS"
 
         if [[ -z "$SID" ]]; then
-            report "$SKEY:notify" "❓ **Sonarr** \`$RNAME\` - no series linked ($MSGS). Needs a look."; continue
+            report "$SKEY:notify" "**Needs a look:** Sonarr can’t tell which show \`$RNAME\` is. $MSGS"; continue
         fi
         if grep -qiE "$TRANSIENT_RE" <<<"$MSGS"; then
-            report "$SKEY:notify" "⚠️ **$LABEL** \`$RNAME\` - import error, not touched: $MSGS"; continue
+            report "$SKEY:notify" "**Needs a look:** \`$RNAME\` ($LABEL) couldn’t be imported. $MSGS"; continue
         fi
         if grep -qiE 'TBA|recently aired' <<<"$MSGS"; then
             log "  Sonarr is waiting on an episode title - it retries on its own"; continue
@@ -283,10 +283,10 @@ sonarr() {
         (( ACTIONS >= MAX_ACTIONS )) && { log "  action cap ($MAX_ACTIONS) reached - next run"; continue; }
 
         if [[ "$(jq -r .allHaveFiles <<<"$G")" == true ]] && grep -qiE "$UPGRADE_RE|already imported" <<<"$MSGS"; then
-            report "$SKEY:drop" "🧹 **$LABEL** - dropped \`$RNAME\` (episodes already have files)."
+            report "$SKEY:drop" "**$LABEL:** removed \`$RNAME\`, those episodes are already there."
             [[ "$DRY_RUN" == false ]] && { app_del "$SONARR_URL" "$K" "queue/$QID?removeFromClient=true&blocklist=false&skipRedownload=true" || FAILED=1; }
         else
-            report "$SKEY:research" "🔁 **$LABEL** - blocklisted \`$RNAME\` and searching again: $MSGS"
+            report "$SKEY:research" "**$LABEL:** rejected \`$RNAME\` and searching for another copy. $MSGS"
             if [[ "$DRY_RUN" == false ]]; then
                 # Search only the episodes still missing a file.
                 if app_del "$SONARR_URL" "$K" "queue/$QID?removeFromClient=true&blocklist=true&skipRedownload=true"; then
@@ -312,9 +312,9 @@ if (( ${#REPORT[@]} > 0 )); then
     if [[ -z "$DISCORD_UNSTICK_WEBHOOK" ]]; then
         log "No DISCORD_UNSTICK_WEBHOOK in $CONF_FILE - Discord post skipped"
     else
-        TITLE="Stuck imports"; [[ "$DRY_RUN" == true ]] && TITLE="Stuck imports (dry run - nothing changed)"
+        TITLE="Downloads that got stuck"; [[ "$DRY_RUN" == true ]] && TITLE="$TITLE (dry run, nothing changed)"
         code=$(printf '%s\n' "${REPORT[@]}" | jq -Rsc --arg t "$TITLE" \
-                 '{username: "Andromeda", embeds: [{title: $t, color: 15105570, description: (.[0:4000])}]}' \
+                 '{embeds: [{title: $t, color: 16758344, description: (.[0:4000]), footer: {text: "arr-import-unstick"}}]}' \
                | curl -s -m 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d @- "$DISCORD_UNSTICK_WEBHOOK")
         [[ "$code" == 2* ]] || { log "Discord post failed (HTTP $code)"; FAILED=1; }
     fi

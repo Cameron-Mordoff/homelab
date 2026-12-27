@@ -1,0 +1,23 @@
+{%- comment -%}
+Uptime Kuma > Settings > Notifications > type Webhook, body "Custom", extra header {"Content-Type": "application/json"}.
+URL: the Discord webhook. The text under the title is the monitor's own Description field, so write there
+what breaks for people when it is down and what to try first.
+{%- endcomment -%}
+{%- if heartbeatJSON == nil -%}
+{"allowed_mentions":{"parse":[]},"embeds":[{"title":"Uptime Kuma can post here","description":{{ msg | json }},"color":2271160}]}
+{%- elsif heartbeatJSON.status == 0 -%}
+{%- assign text = monitorJSON.description | default: "It has stopped answering." -%}
+{%- assign foot = heartbeatJSON.msg | default: "no answer" | truncate: 180 | prepend: "Uptime Kuma · " -%}
+{"allowed_mentions":{"parse":[]},"embeds":[{"title":{{ monitorJSON.name | append: " is down" | json }},"description":{{ text | json }},"color":16739194,"timestamp":{{ heartbeatJSON.time | json }},"footer":{"text":{{ foot | json }}}}]}
+{%- else -%}
+{%- if heartbeatJSON.lastDownTime -%}
+{%- assign up = heartbeatJSON.time | append: "Z" | date: "%s" -%}
+{%- assign down = heartbeatJSON.lastDownTime | append: "Z" | date: "%s" -%}
+{%- assign mins = up | minus: down | divided_by: 60.0 | round | at_least: 1 -%}
+{%- assign h = mins | divided_by: 60.0 | floor -%}
+{%- assign m = mins | modulo: 60 -%}
+{%- capture text -%}It was down for {% if h > 0 %}{{ h }} h {% endif %}{% if m > 0 or h == 0 %}{{ m }} min{% endif %}{%- endcapture -%}
+{%- assign text = text | strip | append: "." -%}
+{%- else -%}{%- assign text = "It is answering again." -%}{%- endif -%}
+{"allowed_mentions":{"parse":[]},"embeds":[{"title":{{ monitorJSON.name | append: " is back" | json }},"description":{{ text | json }},"color":3527577,"timestamp":{{ heartbeatJSON.time | json }},"footer":{"text":"Uptime Kuma"}}]}
+{%- endif -%}

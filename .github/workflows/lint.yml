@@ -43,7 +43,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install ruff -r deal-monitor/requirements-dev.txt
-      - run: ruff check --select E9,F book-requests deal-monitor
+      - run: ruff check --select E9,F book-requests deal-monitor tautulli
       - run: python -m pytest -q
         working-directory: deal-monitor
 

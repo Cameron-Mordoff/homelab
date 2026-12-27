@@ -48,10 +48,11 @@ split by **what you should do about it**, so only one of them needs to reach a p
 
 | Channel | Gets | Phone |
 |---|---|---|
-| `#critical` | Server down (healthchecks.io), disk/array/cache alerts (Unraid), backup errors (Backrest), core services down (Uptime Kuma), AP or switch offline (Grafana), Plex down | push |
-| `#warnings` | Internet latency or loss (Grafana), secondary services down, Radarr/Sonarr health, Plex remote access, new streaming device | - |
+| `#critical` | Owner only. Server down (healthchecks.io), disk/array/cache alerts (Unraid), backup errors (Backrest), core services down (Uptime Kuma), AP or switch offline (Grafana), Plex down | push |
+| `#warnings` | Owner only. Internet latency or loss (Grafana), secondary services down, lasting Radarr/Sonarr problems (`arr-health.sh`), Plex remote access, new streaming device | - |
 | `#status` | One live status card, edited every 5 minutes (`discord-status.sh`) | - |
-| `#weekly` | Full health report, plus `weekly-summary.sh`: plays, top titles, additions, storage and backup trends | - |
+| `#weekly` | `weekly-summary.sh`: a recap image with hours watched, a daily chart, the most watched posters and what was added | - |
+| `#server-reports` | Owner only. The full health report and security audit, every week (findings also go to `#critical`) | - |
 | `#updates` | Container image updates (Diun), Plex updates | - |
 | `#new-on-plex`, `#now-playing`, `#downloads` | Tautulli and Radarr/Sonarr activity | - |
 | `#changelog` | Pushes to this repo | - |
@@ -62,6 +63,15 @@ split by **what you should do about it**, so only one of them needs to reach a p
 their Seerr request, edited in place: episodes on Plex, download progress and ETA from the
 Sonarr/Radarr queues, and what hasn't aired yet. A new message pings them when everything aired
 is on Plex. Failed downloads, or episodes with no release 24 hours after airing, go to `#warnings`.
+
+Alerts all follow one pattern: the title says what is wrong, the text says what it breaks and what
+to try first, and the small print names the tool. Each tool posts directly, because a shared relay
+would be one more thing that can fail silently. The message templates for Uptime Kuma, Grafana and
+Tautulli are in [`alerts/`](../alerts); Unraid's go through `unraid/notify-discord-agent.sh`.
+**`unraid/arr-health.sh`** replaces the health notifications built into Radarr and Sonarr, which
+report every short hiccup once per app: it waits until a problem has lasted (30 minutes, or 6 hours
+for a single indexer), posts one card, and edits that card when it clears. It checks in with an Uptime Kuma push monitor after every
+good run, so its own silence is noticed.
 
 Webhook URLs live in each app's own config or in `*.conf` files on the flash drive, never here.
 Uptime Kuma checks services every minute without the Docker socket; Diun has it read-only.

@@ -363,22 +363,17 @@ fi
 echo "$FULL" > "$DATA_DIR/last-report.txt"
 mv "$NEW_STATE" "$STATE_FILE"
 
-# Pushover shows only subject + description, so the description carries the
-# issues; the report goes in the message (not FULL: the Discord agent prints
-# description + message together, so the issues would show twice). notify
-# splits the message on a LITERAL backslash-n, not a newline.
+# The notification carries only the findings, so it reads well on a phone.
 DESC=$(printf '%s' "${ISSUES:-All checks passed.}" | paste -sd ';' | sed 's/;/; /g' | cut -c1-900)
-MSG=$(printf '%s' "$REPORT" | awk '{printf "%s\\n", $0}')
-"$NOTIFY" -e "Health report" -s "$SUBJECT" -d "$DESC" -m "$MSG" -i "$LEVEL"
+"$NOTIFY" -e "Health report" -s "$SUBJECT" -d "$DESC" -i "$LEVEL"
 
-# Only on an OK week: warning/alert already reach Discord through the Unraid
-# notification above, and posting here too made every bad week land twice.
-if [ -n "$DISCORD_REPORT_WEBHOOK" ] && [ "$LEVEL" = normal ]; then
-    case "$LEVEL" in alert) color=15158332 ;; warning) color=15105570 ;; *) color=3066993 ;; esac
+# The full report goes to the reports channel every week.
+if [ -n "$DISCORD_REPORT_WEBHOOK" ]; then
+    case "$LEVEL" in alert) color=16739194 ;; warning) color=16758344 ;; *) color=3527577 ;; esac
     # Embed descriptions cap at 4096 characters; the code fence takes 8.
     body=$(printf '%s' "${ISSUES:+$ISSUES$'\n'}$REPORT" | cut -c1-4000)
     jq -n --arg t "$SUBJECT" --arg d "$body" --argjson c "$color" --arg h "$(hostname)" \
-        '{username: "Health report", embeds: [{title: $t, description: ("```\n" + $d + "\n```"), color: $c, footer: {text: $h}}]}' \
+        '{embeds: [{title: $t, description: ("```\n" + $d + "\n```"), color: $c, footer: {text: $h}}]}' \
       | curl -s -m 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d @- "$DISCORD_REPORT_WEBHOOK" \
       | grep -q '^2' || echo "WARN: posting report to Discord failed" >&2
 fi
