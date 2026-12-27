@@ -1,17 +1,19 @@
 # Desktop widgets
 
-Six [Rainmeter](https://www.rainmeter.net) widgets that share one dark, see-through look. They
-need Rainmeter 5 and hold no API keys: everything about the server comes from Prometheus and
+Eight [Rainmeter](https://www.rainmeter.net) widgets for a Windows desktop. They need Rainmeter 5
+and hold no API keys: everything about the server comes from Prometheus, node_exporter and
 InfluxDB on the LAN.
 
 | Widget | Shows | Data |
 |---|---|---|
 | **PC** | CPU and GPU with temperature and watts, memory, network | Windows, and MSI Afterburner through a small helper |
 | **Andromeda** (the server) | CPU over 24 hours, array, cache, memory, disk temperatures, busiest containers | node_exporter in Prometheus, [`container-stats.sh`](../unraid/container-stats.sh) |
+| **Rack** | The server as a rack unit. Each drive's light spins while that drive is working | node_exporter, asked directly once a second |
 | **Plex** | Who is watching what, with posters and time left, or the last things watched | [`desktop-status.sh`](../unraid/desktop-status.sh), [`plex-history.sh`](../unraid/plex-history.sh) |
 | **Upcoming** | The next episode of each show, and movies still to come | [`desktop-status.sh`](../unraid/desktop-status.sh) |
 | **Internet** | Latency, traffic and packet loss over 24 hours | UniFi gateway through [UniFi Poller](https://unpoller.com) |
 | **Clock** | Time, date, weather and the next 24 hours | [Open-Meteo](https://open-meteo.com), free for non-commercial use |
+| **Tides** | Tide curve, next high and low, wind, swell, water temperature and moon | [NOAA](https://tidesandcurrents.noaa.gov) and Open-Meteo |
 
 When a source stops answering, the widget says so instead of showing old numbers as if they were live.
 
@@ -31,12 +33,16 @@ if (-not (Test-Path "$res\Local.inc")) { Copy-Item "$res\Local.example.inc" "$re
     "/out:$res\Bin\AfterburnerBridge.exe" "$res\Bin\AfterburnerBridge.cs"
 ```
 
-Put your server's address, graphics memory and location in `@Resources\Local.inc`. Git ignores
+Put your server's address, drives, graphics memory and location in `@Resources\Local.inc`. Git ignores
 that file, and an update leaves it alone. Then start Rainmeter and load the widgets from
 **Homelab** in its Manage window.
 
 ## Good to know
 
+- **Rack:** the light is on for the share of each second that the drive was busy, and turns faster
+  when it is very busy. The flicker within a second is made up; everything else is measured. Amber
+  means hot, dim means asleep. The pictures are drawn by [`art/`](art), not taken from photos.
+- **Tides:** pick a NOAA station of type "R". The others only have highs and lows, no curve.
 - Colors, fonts and card width are in `@Resources\Style.inc`.
 - Warning limits are at the top of each `.lua` file. Disks may reach 50 °C, the cache drive 70 °C.
 - Packet loss counts when two or more of the gateway's checks fail within the same minute. One

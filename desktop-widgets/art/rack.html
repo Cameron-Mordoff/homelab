@@ -1,0 +1,82 @@
+<!doctype html>
+<!-- Draws the pictures for the Rack widget. render.ps1 takes the screenshot and cuts it up.
+     Everything is drawn here, nothing comes from a photo. Sizes are in widget pixels. -->
+<meta charset="utf-8">
+<style>html,body{margin:0;background:transparent}svg{position:absolute;left:0;top:0}</style>
+<svg id="s" xmlns="http://www.w3.org/2000/svg" width="920" height="400"></svg>
+<script>
+const LIT = '#a6f22e', HOT = '#ffb32e';
+let o = `<defs>
+<linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d9196"/><stop offset=".12" stop-color="#5b5f64"/><stop offset=".85" stop-color="#3b3e42"/><stop offset="1" stop-color="#25272a"/></linearGradient>
+<linearGradient id="ear" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#54585d"/><stop offset=".5" stop-color="#767b81"/><stop offset="1" stop-color="#3a3d41"/></linearGradient>
+<linearGradient id="caddy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3c3f"/><stop offset=".08" stop-color="#242628"/><stop offset=".9" stop-color="#161719"/><stop offset="1" stop-color="#0b0c0d"/></linearGradient>
+<linearGradient id="lever" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4d51"/><stop offset=".1" stop-color="#303235"/><stop offset=".55" stop-color="#232527"/><stop offset="1" stop-color="#18191b"/></linearGradient>
+<linearGradient id="button" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b0446b"/><stop offset=".45" stop-color="#8c2a4e"/><stop offset="1" stop-color="#5d1732"/></linearGradient>
+<radialGradient id="socket"><stop offset="0" stop-color="#0c0d0e"/><stop offset=".8" stop-color="#121314"/><stop offset="1" stop-color="#050505"/></radialGradient>
+<filter id="shadow" x="-5%" y="-10%" width="110%" height="130%"><feGaussianBlur stdDeviation="5"/></filter>
+<filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="4"/></filter>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.2"/></filter>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .09 0"/><feComposite operator="in" in2="SourceGraphic"/></filter>
+<pattern id="mesh" width="8" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="1.9" r="1.35" fill="#060607"/><circle cx="6" cy="5.4" r="1.35" fill="#060607"/></pattern>
+</defs>`;
+const rect = (x, y, w, h, r, fill, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${more}/>`;
+
+// ---- chassis: 900 x 190 at 10,6
+o += rect(12, 12, 896, 186, 4, '#000', 'opacity=".75" filter="url(#shadow)"');
+o += rect(10, 6, 900, 190, 3, 'url(#metal)');
+for (const x of [10, 880]) {
+  o += rect(x, 6, 30, 190, 3, 'url(#ear)') + rect(x, 6, 30, 1, 0, '#b6babf', 'opacity=".7"');
+  for (const y of [30, 172]) o += rect(x + 7, y - 5, 16, 10, 5, '#0b0c0d') + rect(x + 7, y + 4, 16, 1.2, .6, '#9a9ea3', 'opacity=".5"');
+  o += `<circle cx="${x + 15}" cy="101" r="9" fill="#2c2e31" stroke="#8b8f94" stroke-width="1"/><path d="M${x + 10},101h10M${x + 15},96v10" stroke="#0d0e0f" stroke-width="2"/>`;
+}
+o += rect(40, 8, 840, 186, 2, '#0a0b0c');
+// top strip with vents
+o += rect(42, 9, 836, 26, 2, 'url(#metal)') + rect(230, 13, 520, 18, 2, '#33363a') + rect(230, 13, 520, 18, 2, 'url(#mesh)');
+o += rect(42, 9, 836, 1, 0, '#c3c7cb', 'opacity=".55"');
+for (const x of [800, 846]) o += `<circle cx="${x}" cy="22" r="5" fill="#0a0b0c" stroke="#222" stroke-width="1"/>`;
+
+// ---- one drive caddy, 412 x 74
+function caddy(x, y) {
+  let c = `<g transform="translate(${x},${y})">` + rect(0, 0, 412, 74, 3, 'url(#caddy)');
+  c += rect(1, .5, 410, 1, 0, '#7e8287', 'opacity=".55"') + rect(1, 73, 410, 1, 0, '#000');
+  for (let i = 0; i < 26; i++) c += rect(82 + i * 7.4, 5, 4.6, 5, 1, '#050506') + rect(82 + i * 7.4, 64, 4.6, 5, 1, '#050506');
+  for (let i = 0; i < 6; i++) c += rect(330 + i * 0, 0, 0, 0, 0, 'none');
+  c += rect(6, 8, 64, 58, 2, '#0e0f10') + rect(6, 66, 64, .8, 0, '#55595e', 'opacity=".6"');          // label recess
+  // lever: a long handle that widens around the light
+  const d = 'M80,24 L88,15 H252 C262,15 262,7 274,6 H318 C332,6 336,14 336,22 V52 C336,60 332,68 318,68 H274 C262,67 262,59 252,59 H88 L80,50 Z';
+  c += `<path d="${d}" fill="#000" transform="translate(0,2.5)" opacity=".7" filter="url(#soft)"/><path d="${d}" fill="url(#lever)" stroke="#0a0a0b" stroke-width="1"/>`;
+  c += `<path d="M81,24 L89,16 H252 C262,16 262,8 274,7 H318 C330,7 334,14 335,21" fill="none" stroke="#8f9398" stroke-width="1" opacity=".55"/>`;
+  // light socket, unlit
+  c += `<circle cx="296" cy="37" r="25" fill="url(#socket)" stroke="#3f4246" stroke-width="1"/>` + ring(296, 37, () => ['#2c3a14', .75]) + disks(296, 37, '#2a3713', 1);
+  // release button
+  c += rect(346, 11, 52, 52, 4, '#060607') + rect(349, 14, 46, 46, 3, 'url(#button)') + rect(350, 14.5, 44, 1.2, .6, '#e58aa9', 'opacity=".65"') + rect(349, 57, 46, 3, 1.5, '#000', 'opacity=".25"');
+  c += rect(402, 8, 6, 58, 2, '#0b0c0d') + rect(0, 0, 412, 74, 3, '#fff', 'filter="url(#grain)"');
+  return c + '</g>';
+}
+// four arcs; shade(i) gives colour and opacity
+function ring(cx, cy, shade, turn = 0, r = 18, w = 5) {
+  let out = '';
+  for (let i = 0; i < 4; i++) {
+    const p = a => { const t = (a + turn) * Math.PI / 180; return `${(cx + r * Math.sin(t)).toFixed(2)},${(cy - r * Math.cos(t)).toFixed(2)}`; };
+    const [colour, opacity] = shade(i);
+    out += `<path d="M${p(i * 90 + 12)} A${r},${r} 0 0 1 ${p(i * 90 + 78)}" fill="none" stroke="${colour}" stroke-width="${w}" opacity="${opacity}"/>`;
+  }
+  return out;
+}
+// the little stack of platters
+function disks(cx, cy, colour, opacity) {
+  let out = `<g fill="${colour}" opacity="${opacity}">`;
+  for (const y of [-6, 0, 6]) out += `<path d="M${cx - 8},${cy + y} a8,3 0 0 1 16,0 a8,3 0 0 1 -16,0"/>`;
+  return out + '</g>';
+}
+for (const y of [39, 119]) for (const x of [46, 462]) o += caddy(x, y);
+o += rect(42, 113.5, 836, 5, 0, 'url(#metal)');
+
+// ---- lights, 72 x 72 each, from y=216: 12 turns of the ring, then the symbol in green and amber
+for (let f = 0; f < 12; f++) {
+  const cx = 36 + f * 72, cy = 252, arcs = ring(cx, cy, i => [LIT, [.16, .34, .62, 1][i]], f * 30);
+  o += `<g filter="url(#glow)" opacity=".9">${arcs}</g>` + arcs + `<g opacity=".55">${ring(cx, cy, i => ['#f4ffd8', [0, .1, .35, .9][i]], f * 30, 18, 1.6)}</g>`;
+}
+[LIT, HOT].forEach((c, i) => { const cx = 36 + i * 72, cy = 324; o += `<g filter="url(#glow)" opacity=".75">${disks(cx, cy, c, 1)}</g>` + disks(cx, cy, c, 1); });
+document.getElementById('s').innerHTML = o;
+</script>
