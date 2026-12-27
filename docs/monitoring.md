@@ -54,7 +54,8 @@ split by **what you should do about it**, so only one of them needs to reach a p
 | `#weekly` | `weekly-summary.sh`: a recap image with hours watched, a daily chart, the most watched posters and what was added. In the first week of January also `year-review.sh`, the same for the whole year | - |
 | `#server-reports` | Owner only. The full health report and security audit, every week (findings also go to `#critical`) | - |
 | `#updates` | Container image updates (Diun), Plex updates | - |
-| `#new-on-plex`, `#now-playing` | Tautulli activity | - |
+| `#new-on-plex` | A card per new movie or show, posted through Tautulli ([`new-on-plex.py`](../tautulli/new-on-plex.py)) | - |
+| `#now-playing` | Owner only. One live card per viewer and title: progress, end time, device and quality (`now-playing.sh`) | - |
 | `#downloads` | One card per title Radarr or Sonarr added, upgraded or removed (`download-cards.sh`), finished torrents that were cleaned up | - |
 | `#changelog` | Pushes to this repo | - |
 | `#requests` | One card per request, edited until it's ready, and `/request` itself ([`media-requests`](../media-requests) bot) | - |
