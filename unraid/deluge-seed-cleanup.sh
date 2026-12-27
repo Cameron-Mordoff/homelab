@@ -17,6 +17,9 @@
 # Anything that passes the seed time but is NOT imported (RAR'd release, failed
 # import, ...) is left alone and reported to Discord once.
 #
+# The Discord cards use the title and poster Radarr/Sonarr know the torrent by,
+# or the release name when they don't answer.
+#
 # VPN OUTAGES: Deluge keeps counting seeding time while the VPN is down, but
 # the tracker sees none of it. Each run records whether VPN_CONTAINER is healthy
 # in OUTAGE_FILE; time inside an outage window is not credited. An outage is
@@ -43,6 +46,10 @@ CONF_FILE="/boot/config/plugins/user.scripts/deluge-seed-cleanup.conf"
 STATE_FILE="/mnt/user/appdata/deluge-seed-cleanup/notified.json"
 VPN_CONTAINER="gluetun"     # "" = don't track VPN outages
 OUTAGE_FILE="/mnt/user/appdata/deluge-seed-cleanup/vpn-outages.json"
+# label|name|url|config.xml (for the API key), one per line: titles and posters on the cards
+APPS="radarr|Radarr|http://localhost:7878|/mnt/user/appdata/radarr/config.xml
+radarr-4k|Radarr 4K|http://localhost:7879|/mnt/user/appdata/radarr-4k/config.xml
+tv-sonarr|Sonarr|http://localhost:8989|/mnt/user/appdata/sonarr/config.xml"
 HC_KEY_FILE="/boot/config/plugins/user.scripts/healthchecks.key"
 HC_SLUG="deluge-seed-cleanup"
 # -----------------------------------------------------------------------------
@@ -99,7 +106,8 @@ LABELS = set(os.environ["ARR_LABELS"].split(","))
 MAX_ACTIONS = int(os.environ["MAX_ACTIONS"])
 DRY = os.environ["DRY_RUN"] == "true"
 VIDEO = re.compile(r"\.(mkv|mp4|avi|m2ts|ts|wmv|mov)$", re.I)
-FIELDS = ["name", "tracker_host", "seeding_time", "is_finished", "label", "save_path", "files"]
+FIELDS = ["name", "tracker_host", "seeding_time", "is_finished", "label", "save_path", "files",
+          "total_size", "total_uploaded"]
 
 OUTAGES = json.loads(os.environ.get("OUTAGES") or "[]")
 
@@ -143,7 +151,8 @@ def main():
             seed = credited(s["seeding_time"])
             if seed < MIN_SECS:
                 continue
-            base = dict(hash=h, name=s["name"], days=round(seed / 86400, 1), label=s["label"])
+            base = dict(hash=h, name=s["name"], days=round(seed / 86400, 1), label=s["label"],
+                        size=s["total_size"], uploaded=s["total_uploaded"])
             if s["label"] not in LABELS:
                 emit(action="skip", why="no arr label (manual grab)", **base); continue
             ok, why = imported(s)
@@ -171,7 +180,8 @@ FAILED=0
 
 mkdir -p "$(dirname "$STATE_FILE")"
 NOTIFIED=$(jq -c . "$STATE_FILE" 2>/dev/null) || NOTIFIED='[]'
-REPORT=()
+WAS_NOTIFIED=$NOTIFIED
+CARDS=()                    # one JSON per torrent to post
 REMOVED=0
 
 while IFS= read -r L; do
@@ -183,11 +193,11 @@ while IFS= read -r L; do
         remove)
             VERB="removed"; [[ "$DRY_RUN" == true ]] && VERB="would remove"
             log "  $VERB $LINE"; REMOVED=$((REMOVED+1))
-            REPORT+=("🧹 $VERB $LINE") ;;
+            CARDS+=("$L") ;;
         notify)
             log "  NOT IMPORTED $LINE - $WHY"
             if ! jq -e --arg h "$H" 'index($h)' <<<"$NOTIFIED" >/dev/null; then
-                REPORT+=("⚠️ $LINE seeded out but kept: $WHY")
+                CARDS+=("$L")
                 NOTIFIED=$(jq -c --arg h "$H" '. + [$h]' <<<"$NOTIFIED")
             fi ;;
         skip|capped) log "  SKIP $LINE - $WHY" ;;
@@ -200,15 +210,121 @@ done <<<"$OUT"
 STILL=$(jq -Rsc '[split("\n")[] | select(length>0) | fromjson | select(.action=="notify") | .hash]' <<<"$OUT" 2>/dev/null || echo '[]')
 jq -c --argjson s "$STILL" '[.[] | select(IN($s[]))]' <<<"$NOTIFIED" > "$STATE_FILE"
 
-if (( ${#REPORT[@]} > 0 )); then
+if (( ${#CARDS[@]} > 0 )); then
     if [[ -z "$DISCORD_SEED_WEBHOOK" ]]; then
         log "No DISCORD_SEED_WEBHOOK in $CONF_FILE - Discord post skipped"
     else
-        TITLE="Deluge seed cleanup"; [[ "$DRY_RUN" == true ]] && TITLE="Deluge seed cleanup (dry run - nothing removed)"
-        code=$(printf '%s\n' "${REPORT[@]}" | jq -Rsc --arg t "$TITLE" \
-                 '{username: "Andromeda", embeds: [{title: $t, color: 3447003, description: (.[0:4000])}]}' \
-               | curl -s -m 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d @- "$DISCORD_SEED_WEBHOOK")
-        [[ "$code" == 2* ]] || { log "Discord post failed (HTTP $code)"; FAILED=1; }
+        ITEMS=$(printf '%s\n' "${CARDS[@]}") APPS="$APPS" DRY_RUN="$DRY_RUN" WEBHOOK="$DISCORD_SEED_WEBHOOK" python3 - <<'CARD'
+import json, os, re, time, urllib.error, urllib.request
+from pathlib import Path
+
+E = os.environ
+DRY = E["DRY_RUN"] == "true"
+AMBER, GREY = 0xFFB648, 0x5B6680
+APPS = {line.split("|")[0]: line.split("|")[1:] for line in E["APPS"].splitlines()}
+
+
+def call(url, body=None, headers=None):
+    req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None,
+                                 headers={"Content-Type": "application/json", "User-Agent": "DiscordBot (https://github.com, 1.0)", **(headers or {})})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read() or "null")
+
+
+def md(text):
+    return re.sub(r"([\\*_~`|>#\[\]])", r"\\\1", str(text or ""))
+
+
+def known(item):
+    """(title, year, poster) from the app that asked for this torrent, else from the release name."""
+    try:
+        _, url, config = APPS[item["label"]]
+        key = re.search(r"<ApiKey>(.+?)</ApiKey>", Path(config).read_text())[1]
+        found = call(f"{url}/api/v3/history?downloadId={item['hash'].upper()}&pageSize=1&includeSeries=true&includeMovie=true", headers={"X-Api-Key": key})["records"][0]
+        t = found.get("series") or found["movie"]
+        poster = next((i.get("remoteUrl") for i in t.get("images") or [] if i.get("coverType") == "poster"), None)
+        return t["title"], t.get("year"), poster and poster.replace("/t/p/original/", "/t/p/w342/")
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        name = re.sub(r"\.(mkv|mp4|avi)$", "", item["name"], flags=re.I)
+        m = re.match(r"(.+?)[. _]S\d\d", name, re.I) or re.match(r"(.+)[. _]((?:19|20)\d\d)(?=[. _]|$)", name)
+        title = re.sub(r"[._]", " ", m[1] if m else name)
+        return title, int(m[2]) if m and m.lastindex == 2 else None, None
+
+
+def numbers(word, found):
+    """[1, 2, 3, 5] -> Episodes 1–3, 5"""
+    runs = []
+    for n in sorted(found):
+        if runs and runs[-1][1] + 1 == n:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    return f"{word}{'' if len(found) == 1 else 's'} " + ", ".join(str(a) if a == b else f"{a}–{b}" for a, b in runs)
+
+
+def which(items):
+    """Season and episodes in words, from the release names."""
+    seasons = {}
+    for i in items:
+        if m := re.search(r"[. _]S(\d\d)((?:-?E\d\d+)*)(?=[. _-]|$)", i["name"], re.I):
+            eps = [int(n) for n in re.findall(r"\d+", m[2])]
+            seasons.setdefault(int(m[1]), set()).update(range(eps[0], eps[-1] + 1) if eps else [])
+    return "; ".join(f"Season {s}" + (" · " + numbers("Episode", eps) if eps else "") for s, eps in sorted(seasons.items()))
+
+
+def seeded(items):
+    days = min(i["days"] for i in items)
+    ratio = sum(i["uploaded"] for i in items) / max(1, sum(i["size"] for i in items))
+    return f"Seeded for {days:.0f} days · ratio {ratio:.2f}"
+
+
+def reason(item):
+    why, _, file = item["why"].partition(": ")
+    app = APPS.get(item["label"], ["Radarr or Sonarr"])[0]
+    said = {"not hardlinked into the library": f"`{file.split('/')[-1]}` isn’t in the library", "file missing on disk": f"`{file.split('/')[-1]}` is missing"}
+    return f"{said.get(why, 'It has no video file, so it’s probably packed in a RAR')}. Import it in {app}, or remove it in Deluge."
+
+
+def card(titles, kept):
+    label = f"-# TORRENT{'S' if sum(len(t['items']) for t in titles) > 1 else ''} · " + ("NOT IMPORTED" if kept else "CLEANED UP") + (" · DRY RUN, nothing removed" if DRY else "")
+    poster = None
+    if len(titles) == 1:
+        t = titles[0]
+        poster = t["poster"]
+        lines = [label, f"### {t['name']}", which(t["items"]), seeded(t["items"])]
+        lines += [f"**Finished seeding, but it isn’t in the library.** {reason(t['items'][0])}" if kept else "-# The library keeps its copy"]
+    else:
+        lines = [label, f"### {len(titles)} titles"]
+        lines += ["- " + " · ".join(x for x in (f"**{t['name']}**", which(t["items"]), reason(t["items"][0]) if kept else seeded(t["items"]).replace("Seeded for ", "")) if x) for t in titles]
+        lines += ["-# They finished seeding, but aren’t in the library" if kept else "-# The library keeps its copies"]
+    body = {"type": 10, "content": "\n".join(x for x in lines if x)[:3900]}
+    if poster:
+        body = {"type": 9, "components": [body], "accessory": {"type": 11, "media": {"url": poster}}}
+    return {"type": 17, "accent_color": AMBER if kept else GREY, "components": [body]}
+
+
+groups = {}
+for line in E["ITEMS"].splitlines():
+    item = json.loads(line)
+    title, year, poster = known(item)
+    kept = item["action"] == "notify"
+    name = md(title) + (f" ({year})" if year and not re.search(r"\(\d{4}\)$", title) else "")
+    groups.setdefault(kept, {}).setdefault(name, {"name": name, "poster": poster, "items": []})["items"].append(item)
+
+for kept, titles in sorted(groups.items()):
+    for attempt in range(3):
+        try:
+            call(E["WEBHOOK"] + "?wait=true&with_components=true", {"flags": 32768, "allowed_mentions": {"parse": []}, "components": [card(list(titles.values()), kept)]})
+            break
+        except urllib.error.HTTPError as err:
+            if attempt == 2 or err.code not in (429, 502, 503):
+                raise SystemExit(f"Discord: HTTP {err.code}")
+            time.sleep(min(float(err.headers.get("Retry-After") or 3), 15))
+        except OSError as err:
+            raise SystemExit(f"Discord: {err}")
+CARD
+        # shellcheck disable=SC2181
+        [[ $? -eq 0 ]] || { log "Discord post failed"; FAILED=1; echo "$WAS_NOTIFIED" > "$STATE_FILE"; }   # report those again next run
     fi
 fi
 
