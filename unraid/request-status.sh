@@ -12,7 +12,7 @@
 #   Ready        Episodes 1–3
 #   Downloading  Episodes 4–5, 61%, ready in 12 minutes
 #   Next         Episode 6, Friday, November 4
-#   [Watch on Plex] [Request something else]
+#   [Watch on Plex] [Report a problem] [Request something else]
 #
 # Edits don't notify, so the requester gets exactly two pings: the first card,
 # and a short "ready to watch" message when everything that has aired is on Plex
@@ -52,6 +52,7 @@ SONARR_CONFIG="/mnt/user/appdata/sonarr/config.xml"
 SKIP_USERS=""               # Seerr user ids that never get DMs, separated by spaces
 STALL_HOURS=24              # aired + requested this long with no release -> warn
 ADMIN_NAME="Cam"            # "... has been told", when a download has a problem
+REPORT_BUTTON=false         # true = "Report a problem" on what is ready (media-requests/problems.py answers it)
 DRY_RUN=false               # true = print the cards, send nothing, save nothing
 
 DISCORD_API="https://discord.com/api/v10"
@@ -193,6 +194,7 @@ def told: "\($admin) has been told.";
                    elif $done then "You’ll get a message when a new episode is ready."
                    else "This updates by itself. You’ll get a message when it’s ready." end) | text ),
         ( [ (if $plex != "" and ($ready | length) > 0 then {type: 2, style: 5, label: "Watch on Plex", url: $plex} else empty end),
+            (if $report != "" and ($ready | length) > 0 then {type: 2, style: 2, label: "Report a problem", custom_id: $report} else empty end),
             (if $home != "" then {type: 2, style: 5, label: "Request something else", url: $home} else empty end) ]
           | if length > 0 then {type: 1, components: .} else empty end )
       ])
@@ -273,11 +275,16 @@ for rid in $RIDS; do
     fi
 
     plex=""; [[ -n "$PLEX_ID" && -n "$rkey" ]] && plex="https://app.plex.tv/desktop#!/server/$PLEX_ID/details?key=%2Flibrary%2Fmetadata%2F$rkey"
+    report=""
+    if [[ "$REPORT_BUTTON" == true ]]; then
+        report="problem:ask:$type:$tmdb"
+        [[ "$type" == tv ]] && report+=$(jq -r 'if length == 1 then ":\(.[0])" else "" end' <<<"$seasons")
+    fi
     meta=$(jq -c --argjson seasons "$seasons" --argjson created "$created" \
         '{seasons: $seasons, created: $created, title: .title, year: (if .year == "" then null else .year end), poster: .poster}' <<<"$st")
     out=$(jq -c -n --argjson items "$items" --argjson m "$meta" --argjson now "$NOW" --argjson stall "$STALL_HOURS" \
         --argjson multi "$(jq 'length > 1' <<<"$seasons")" --argjson movie "$([[ "$type" == movie ]] && echo true || echo false)" \
-        --argjson pinned "$(jq -c '.pinged // []' <<<"$st")" --arg plex "$plex" --arg home "${SEERR_PUBLIC_URL:-}" --arg admin "$ADMIN_NAME" \
+        --argjson pinned "$(jq -c '.pinged // []' <<<"$st")" --arg plex "$plex" --arg report "$report" --arg home "${SEERR_PUBLIC_URL:-}" --arg admin "$ADMIN_NAME" \
         '{items: $items} | '"$RENDER") || { log "#$rid: render failed"; FAILED=1; continue; }
     title=$(jq -r '.title' <<<"$out")
     hash=$(jq -cS '.card' <<<"$out" | md5sum | cut -c1-32)
@@ -314,8 +321,10 @@ for rid in $RIDS; do
     # ---- the ping: a NEW message (edits don't notify) when everything aired is on Plex
     text=$(jq -r '.ping // empty' <<<"$out")
     if [[ -n "$text" ]]; then
-        pmsg=$(jq -nc --arg c "$text" --arg plex "$plex" '{content: $c} + (if $plex != "" then
-            {components: [{type: 1, components: [{type: 2, style: 5, label: "Watch on Plex", url: $plex}]}]} else {} end)')
+        pmsg=$(jq -nc --arg c "$text" --arg plex "$plex" --arg report "$report" '
+            [(if $plex != "" then {type: 2, style: 5, label: "Watch on Plex", url: $plex} else empty end),
+             (if $report != "" then {type: 2, style: 2, label: "Report a problem", custom_id: $report} else empty end)] as $row
+            | {content: $c} + (if ($row | length) > 0 then {components: [{type: 1, components: $row}]} else {} end)')
         [[ "$ch" == "${FALLBACK_CHANNEL_ID:-}" ]] && pmsg=$(jq -c --arg u "$did" '.content = "<@\($u)> " + .content | .allowed_mentions = {users: [$u]}' <<<"$pmsg")
         if [[ -n "$(say "$ch" "$pmsg")" ]]; then
             st=$(jq -c --argjson r "$(jq -c '.ready' <<<"$out")" '.pinged = $r' <<<"$st"); log "#$rid: ready ping sent"

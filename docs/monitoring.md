@@ -59,11 +59,19 @@ split by **what you should do about it**, so only one of them needs to reach a p
 | `#downloads` | One card per title Radarr or Sonarr added, upgraded or removed (`download-cards.sh`), finished torrents that were cleaned up | - |
 | `#changelog` | Pushes to this repo | - |
 | `#requests` | One card per request, edited until it's ready, and `/request` itself ([`media-requests`](../media-requests) bot) | - |
+| `#problems` | Owner only. One card per report from "Report a problem": the file, how it was played, and buttons to close it or reply (`media-requests` bot) | - |
 | `#books` | New books in the Calibre library (`book-requests` bot) | - |
 
 **[`media-requests/`](../media-requests)** answers `/request`: search with what's already on Plex marked, a card
 with artwork and a season picker, and a request made as that person's own Seerr account, so their limits
 apply. `/link` (owner only) connects a Discord user to a Seerr account.
+
+**"Report a problem"** ([`problems.py`](../media-requests/problems.py)) is a button on the cards of titles that are on
+Plex, and `/problem` for everything else. A form asks what's wrong. The report becomes an issue in Seerr and a card in
+`#problems`, with what Tautulli knows: the sound tracks and subtitles in the file, the device it was played on, whether
+it was transcoded, and how many others watched it to the end. *Fixed* closes the issue and tells the person, *Reply* sends
+them a message they can answer. It's on when `PROBLEMS_CHANNEL_ID` is set. `REPORT_BUTTON=true` in the settings of
+`new-on-plex.py` and `request-status.sh` puts the button on their messages too.
 
 **`unraid/request-status.sh`** (every 10 minutes) DMs each requester one live status card for
 their Seerr request, edited in place: episodes on Plex, download progress and ETA from the

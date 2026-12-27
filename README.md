@@ -65,7 +65,7 @@ numbers are invented.
 | [**Library slimming**](docs/library-slimming.md) | Finds oversized remuxes and bloated encodes in Radarr and Sonarr and replaces them at a sane bitrate |
 | [**Media automation**](docs/media-automation.md) | Catches missed releases, clears stuck imports, retires seeded-out torrents, adds well-rated new titles, and strips unwanted audio and subtitle tracks with Tdarr |
 | [**Backups**](docs/backups.md) | Weekly appdata and flash archives, mirrored to a QNAP over SSH, with the irreplaceable subset sent off-site through restic |
-| [**Requests**](docs/monitoring.md) | `/request` in Discord: search with artwork, pick seasons, follow a progress card, and hear when it's ready to watch |
+| [**Requests**](docs/monitoring.md) | `/request` in Discord: search with artwork, pick seasons, follow a progress card, hear when it's ready to watch, and report a problem with it |
 | [**Monitoring**](docs/monitoring.md) | Weekly health report, a live Discord status card, dead-man checks, viewing recaps, statistics for Grafana, and a redacted config inventory |
 | [**Security audit**](docs/security-audit.md) | Weekly hard rules, plus drift of the attack surface against an accepted baseline |
 | [**Books**](docs/books.md) | A Discord bot for ebook requests: family asks, admin approves, it lands on the Kindle |
@@ -223,7 +223,7 @@ scripts have fallen behind the repo and updates them, keeping the server's `DRY_
 | [`new-on-plex.py`](tautulli/new-on-plex.py) | Tautulli script that announces new movies and episodes in Discord with Plex artwork and buttons | Live, `--print` |
 | [`alerts/`](alerts) | Message templates for Grafana, Uptime Kuma and Tautulli, so every alert reads the same way | Templates |
 | [`book-requests/`](book-requests) | Discord bot for ebook requests and Send to Kindle | Service |
-| [`media-requests/`](media-requests) | Discord bot for movie and show requests through Seerr: search, artwork, season picker | Service |
+| [`media-requests/`](media-requests) | Discord bot for movie and show requests through Seerr: search, artwork, season picker, and a "Report a problem" button | Service |
 | [`desktop-widgets/`](desktop-widgets) | Rainmeter widgets for a Windows desktop: server health, a rack with live drive lights, Plex, coming up, internet, PC, weather and tides | Skins |
 | [`living-ocean/`](living-ocean) | Live wallpaper for Wallpaper Engine: the sea with the real sun, stars, weather, swell and tide | Wallpaper |
 | [`deal-monitor/`](deal-monitor) | Open-box and sale price watcher | Service |

@@ -131,11 +131,19 @@ class FakeSeerr:
 
 class Interaction:
     def __init__(self, user, **data):
-        self.user, self.data, self.type, self.shown, self.deferred = SimpleNamespace(id=user), data, bot.discord.InteractionType.component, [], False
-        self.response = self
+        self.user, self.data, self.type, self.shown, self.deferred = SimpleNamespace(id=user, display_name=f"D{user}"), data, bot.discord.InteractionType.component, [], False
+        self.response, self.private, self.form = self, False, None
 
-    async def defer(self, **_):
-        self.deferred = True
+    def is_done(self):
+        return self.deferred or self.form is not None
+
+    async def defer(self, ephemeral=False, **_):
+        assert not self.is_done()
+        self.deferred, self.private = True, ephemeral
+
+    async def send_modal(self, modal):
+        assert not self.is_done()
+        self.form = modal.to_dict()
 
     async def edit_original_response(self, view):
         assert self.deferred
@@ -145,10 +153,11 @@ class Interaction:
 @pytest.fixture
 def run(monkeypatch):
     """run(async function taking the stand-in Seerr) -> what was posted to #warnings"""
-    def go(scenario):
+    def go(scenario, fake=None):
         async def main():
-            fake, warned = FakeSeerr(), []
-            runner = web.AppRunner(fake.app)
+            warned = []
+            stand_in = fake or FakeSeerr()
+            runner = web.AppRunner(stand_in.app)
             await runner.setup()
             site = web.TCPSite(runner, "127.0.0.1", 0)
             await site.start()
@@ -159,7 +168,7 @@ def run(monkeypatch):
             monkeypatch.setattr(bot, "warn", warn)
             monkeypatch.setattr(bot, "OWNER_ID", 111)
             try:
-                await scenario(fake)
+                await scenario(stand_in)
             finally:
                 if real.http:
                     await real.http.close()
@@ -268,7 +277,7 @@ def asked(number, kind="movie", status=2, media=3, seasons=(), states=None, by=2
 class Channel:
     """Hands messages back the way Discord does: parsed from what was sent."""
     def __init__(self):
-        self.messages, self.sent, self.edits = [], 0, 0
+        self.messages, self.sent, self.edits, self.replies = [], 0, 0, []
 
     def keep(self, message, view):
         message.payload = view.to_components()
@@ -284,7 +293,9 @@ class Channel:
             return m
         async def delete():
             channel.messages.remove(m)
-        m.edit, m.delete = edit, delete
+        async def reply(view, **_):
+            channel.replies.append((m, json.dumps(view.to_components(), ensure_ascii=False)))
+        m.edit, m.delete, m.reply = edit, delete, reply
         self.keep(m, view)
         self.messages.append(m)
         self.sent += 1

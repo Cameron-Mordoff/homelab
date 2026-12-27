@@ -21,6 +21,8 @@ new-on-plex.conf next to this file (chmod 600, never in Git), or in the environm
   DISCORD_WEBHOOK=https://discord.com/api/webhooks/...
   SEERR_URL=http://host:5055       optional: only used to find the trailer
   SEERR_API_KEY=...
+  REPORT_BUTTON=true               optional: "Report a problem", see media-requests/problems.py.
+                                   Only works on a webhook that bot made, Discord drops the button otherwise
 
   new-on-plex.py --rating-key 123 --print     show the card, post nothing
 """
@@ -52,7 +54,7 @@ def load_conf():
             key, sep, value = line.strip().partition("=")
             if sep and not key.startswith("#"):
                 conf[key.strip()] = value.strip().strip("\"'")
-    names = ("DISCORD_WEBHOOK", "SEERR_URL", "SEERR_API_KEY", "TAUTULLI_URL", "TAUTULLI_APIKEY")
+    names = ("DISCORD_WEBHOOK", "SEERR_URL", "SEERR_API_KEY", "TAUTULLI_URL", "TAUTULLI_APIKEY", "REPORT_BUTTON")
     return {k: os.environ.get(k) or conf.get(k, "") for k in names}
 
 
@@ -185,9 +187,11 @@ def text(content):
     return {"type": 10, "content": content}
 
 
-def buttons(*pairs):
+def buttons(*pairs, report=""):
     row = [{"type": 2, "style": 5, "label": label, "url": url} for label, url in pairs
            if str(url).startswith("https://") and len(url) <= 512]
+    if report:
+        row.append({"type": 2, "style": 2, "label": "Report a problem", "custom_id": report})
     return [{"type": 1, "components": row}] if row else []
 
 
@@ -198,6 +202,9 @@ def container(colour, *parts):
 def build(t, conf, meta):
     """-> (container, {filename: bytes})"""
     kind, plex_url = meta["media_type"], plex_link(t, meta["rating_key"])
+
+    def report(tmdb_kind, tmdb, *place):
+        return ":".join(["problem:ask", tmdb_kind, tmdb, *map(str, place)]) if tmdb and str(conf.get("REPORT_BUTTON")).lower() == "true" else ""
 
     if kind == "episode":
         files = {}
@@ -211,9 +218,10 @@ def build(t, conf, meta):
             files["poster.jpg"] = poster
             body = {"type": 9, "components": [body],
                     "accessory": {"type": 11, "media": {"url": "attachment://poster.jpg"}, "description": f"{meta['grandparent_title']} poster"[:1024]}}
-        return container(VIOLET, body, *buttons(("Watch on Plex", plex_url))), files
+        about = report("tv", guid(meta.get("grandparent_guids"), "tmdb"), as_int(meta["parent_media_index"]), as_int(meta["media_index"]))
+        return container(VIOLET, body, *buttons(("Watch on Plex", plex_url), report=about)), files
 
-    details = ""
+    details, season = "", [as_int(meta["media_index"])] if kind == "season" else []
     if kind == "movie":
         colour, label, title = CYAN, "NEW MOVIE", meta["title"]
         line = dots(str(meta.get("year") or ""), runtime(meta.get("duration")), md(meta.get("content_rating")),
@@ -254,7 +262,7 @@ def build(t, conf, meta):
         text(md(shorten(summary))) if summary else None,
         text(f"-# {facts}") if facts else None,
         *buttons(("Watch on Plex", plex_url), ("Trailer", trailer(conf, tmdb_kind, guid(guids, "tmdb"))),
-                 ("IMDb", f"https://www.imdb.com/title/{imdb}/" if imdb else "")),
+                 ("IMDb", f"https://www.imdb.com/title/{imdb}/" if imdb else ""), report=report(tmdb_kind, guid(guids, "tmdb"), *season)),
     ), files
 
 

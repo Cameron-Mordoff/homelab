@@ -14,6 +14,7 @@ apply. Someone who isn't linked yet is told so, and the owner gets a note.
 REQUESTS_CHANNEL_ID gets one small card per request, also for requests made on Seerr's own
 page. The card is edited when something changes, so turn Seerr's Discord messages off.
 
+"Report a problem" is in problems.py, and main.py starts both.
 Private progress messages are not sent from here: request-status.sh does that with the same bot.
 Nothing is stored. Buttons carry what they need, and a card's request number is in the card
 itself, so everything keeps working after a restart.
@@ -42,8 +43,9 @@ GUILD_ID = int(os.environ.get("GUILD_ID", "0"))
 OWNER_ID = int(os.environ.get("OWNER_ID", "0"))                 # Discord user id, may use /link
 OWNER_SEERR_ID = int(os.environ.get("OWNER_SEERR_ID", "1"))     # used for the owner until they are linked
 ADMIN_NAME = os.environ.get("ADMIN_NAME", "The admin")          # how people know the owner
-WARN_CHANNEL_ID = int(os.environ.get("WARN_CHANNEL_ID", "0"))
-REQUESTS_CHANNEL_ID = int(os.environ.get("REQUESTS_CHANNEL_ID", "0"))   # optional, one card per request
+WARN_CHANNEL_ID = int(os.environ.get("WARN_CHANNEL_ID") or 0)
+REQUESTS_CHANNEL_ID = int(os.environ.get("REQUESTS_CHANNEL_ID") or 0)   # optional, one card per request
+PROBLEMS_CHANNEL_ID = int(os.environ.get("PROBLEMS_CHANNEL_ID") or 0)   # optional, turns on "Report a problem" (problems.py)
 CARD_DAYS = float(os.environ.get("CARD_DAYS", "1"))             # older requests without a card don't get one
 SEERR_URL = os.environ.get("SEERR_URL", "http://localhost:5055").rstrip("/")
 SEERR_API_KEY = os.environ.get("SEERR_API_KEY", "")
@@ -160,6 +162,7 @@ class Card:
     chosen: list = field(default_factory=list)
     most: int = 25                                  # seasons that may be picked at once
     button: str = ""                                # empty = nothing to request
+    on_plex: bool = False
 
 
 def named(x):
@@ -278,6 +281,7 @@ def describe(kind, x, left, chosen=None):
         card.image = f"{IMAGES}/w342{x['posterPath']}"
     if media.get("mediaUrl") and status in (PARTIAL, AVAILABLE):
         card.links.append(("Watch on Plex", media["mediaUrl"]))
+        card.on_plex = True
     card.links += trailer(x)
 
     if status == BLOCKED:
@@ -385,6 +389,11 @@ def link_buttons(links):
     return [ui.Button(label=text, url=url) for text, url in links]
 
 
+def report_button(kind, tmdb):
+    """Goes to problems.py. Empty list when that is off."""
+    return [ui.Button(label="Report a problem", custom_id=f"problem:ask:{kind}:{tmdb}")] if PROBLEMS_CHANNEL_ID else []
+
+
 def render(card):
     parts = [f"-# {'MOVIE' if card.kind == 'movie' else 'TV SHOW'}\n### {md(card.name)}" + (f"\n{md(card.facts)}" if card.facts else "")]
     if card.about:
@@ -404,6 +413,8 @@ def render(card):
     if card.button:
         buttons.insert(0, ui.Button(label=card.button[:80], style=discord.ButtonStyle.primary,
                                     custom_id=f"media:go:{card.kind}:{card.tmdb}:{','.join(map(str, card.chosen))}"[:100]))
+    if card.on_plex:
+        buttons += report_button(card.kind, card.tmdb)
     if buttons:
         parts.append(ui.ActionRow(*buttons))
     if card.small:
@@ -475,9 +486,12 @@ def render_request(request, x, person):
     parts = [ui.Section(ui.TextDisplay(about), accessory=ui.Thumbnail(f"{IMAGES}/w342{x['posterPath']}", description=f"Poster for {named(x)}"[:256]))
              if x.get("posterPath") else ui.TextDisplay(about)]
     url = media.get("mediaUrl4k" if request.get("is4k") else "mediaUrl")
-    links = ([("Watch on Plex", url)] if url and "ready" in text.lower() else []) + trailer(x)
-    if links:
-        parts.append(ui.ActionRow(*link_buttons(links)))
+    ready = "ready" in text.lower()
+    buttons = link_buttons(([("Watch on Plex", url)] if url and ready else []) + trailer(x))
+    if ready and not request.get("is4k"):
+        buttons += report_button(kind, media["tmdbId"])
+    if buttons:
+        parts.append(ui.ActionRow(*buttons))
     view = ui.LayoutView(timeout=None)
     view.add_item(ui.Container(*parts, accent_color=color, id=CARD_ID + request["id"]))
     return view
@@ -500,6 +514,8 @@ class Bot(discord.Client):
         await tree.sync(guild=guild)
         if REQUESTS_CHANNEL_ID:
             keep_cards.start()
+        for loop in more_loops:
+            loop.start()
         if PING_URL:
             check_in.start()
 
@@ -513,6 +529,7 @@ client = Bot(intents=discord.Intents(guilds=True), allowed_mentions=discord.Allo
 guild = discord.Object(id=GUILD_ID)
 busy = set()            # (person, title) being requested right now
 told = {}               # what #warnings heard about, and when
+more_loops = []         # other files add theirs here
 
 
 async def warn(key, title, text):
@@ -549,6 +566,8 @@ async def load(account, kind, tmdb, chosen=None):
 async def failed(inter, err):
     log.error("interaction failed", exc_info=err)
     try:
+        if not inter.response.is_done():    # a new private message: never edit the card the button was on
+            await inter.response.defer(ephemeral=True, thinking=True)
         await inter.edit_original_response(view=render_problem("That didn’t work", f"Something went wrong on the server. {md(ADMIN_NAME)} has been told."))
     except discord.HTTPException:
         pass
@@ -594,7 +613,8 @@ async def make_request(inter, account, kind, tmdb, seasons):
 
 
 async def pressed(inter, custom_id, values):
-    """A button or menu, after the answer was deferred."""
+    """A button or menu under /request."""
+    await inter.response.defer()
     account = await who(inter)
     if account is None:
         return
@@ -609,14 +629,17 @@ async def pressed(inter, custom_id, values):
         await make_request(inter, account, kind, tmdb, [int(n) for n in rest[2].split(",") if n])
 
 
+handlers = {"media": pressed}               # what comes before the first ":" of a button or form
+
+
 @client.event
 async def on_interaction(inter):
     custom_id = (inter.data or {}).get("custom_id", "")
-    if inter.type != discord.InteractionType.component or not custom_id.startswith("media:"):
+    handler = handlers.get(custom_id.partition(":")[0])
+    if handler is None or inter.type not in (discord.InteractionType.component, discord.InteractionType.modal_submit):
         return
     try:
-        await inter.response.defer()
-        await pressed(inter, custom_id, inter.data.get("values") or [])
+        await handler(inter, custom_id, inter.data.get("values") or [])
     except Exception as err:                # whatever it was, the person must get an answer
         await failed(inter, err)
 
@@ -693,6 +716,16 @@ async def check_in():
         log.warning("no check-in: %s", err)
 
 
+async def own_cards(channel, base):
+    """{number: message} of the cards the bot posted in a channel, see CARD_ID."""
+    found = {}
+    async for m in channel.history(limit=300):
+        box = m.components[0] if m.author.id == client.user.id and m.components else None
+        if box and (getattr(box, "id", 0) or 0) > base:
+            found[box.id - base] = m
+    return found
+
+
 class Cards:
     """One message per request in the channel, edited when something changes."""
     def __init__(self):
@@ -700,10 +733,7 @@ class Cards:
 
     async def update(self, channel):
         if not self.read:
-            async for m in channel.history(limit=300):
-                box = m.components[0] if m.author.id == client.user.id and m.components else None
-                if box and (getattr(box, "id", 0) or 0) > CARD_ID:
-                    self.messages[box.id - CARD_ID] = (m, words(box.to_dict()))
+            self.messages = {n: (m, words(m.components[0].to_dict())) for n, m in (await own_cards(channel, CARD_ID)).items()}
             self.read = True
         latest = (await seerr.call("GET", "request?take=20&sort=added&filter=all"))["results"]
         fresh = {r["id"] for r in latest if (datetime.now(timezone.utc) - datetime.fromisoformat(r["createdAt"])).total_seconds() < CARD_DAYS * 86400}
@@ -761,7 +791,7 @@ async def on_ready():
     log.info("ready as %s", client.user)
 
 
-if __name__ == "__main__":
+def run():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     missing = [n for n in ("DISCORD_BOT_TOKEN", "GUILD_ID", "OWNER_ID", "SEERR_API_KEY") if not os.environ.get(n)]
     if missing:
