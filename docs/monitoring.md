@@ -69,6 +69,12 @@ their Seerr request, edited in place: episodes on Plex, download progress and ET
 Sonarr/Radarr queues, and what hasn't aired yet. A new message pings them when everything aired
 is on Plex. Failed downloads, or episodes with no release 24 hours after airing, go to `#warnings`.
 
+**`unraid/weekly-summary.sh`** and **`unraid/year-review.sh`** turn Tautulli's play history into
+pictures: one for the past week, five for the past year. They count movies and TV only, so home
+videos never show up, and they never name who watched what. Part of a year, with invented data:
+
+<img src="assets/year-heatmap.webp" width="560" alt="Year in review: a heatmap of viewing hours by weekday and hour, and a bar chart of hours per month for movies and TV">
+
 Alerts all follow one pattern: the title says what is wrong, the text says what it breaks and what
 to try first, and the small print names the tool. Each tool posts directly, because a shared relay
 would be one more thing that can fail silently. The message templates for Uptime Kuma, Grafana and

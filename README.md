@@ -16,6 +16,7 @@
 </p>
 
 <p align="center">
+  <a href="#what-it-looks-like">What it looks like</a> ·
   <a href="#whats-here">What's here</a> ·
   <a href="#how-it-fits-together">How it fits together</a> ·
   <a href="#getting-started">Getting started</a> ·
@@ -36,8 +37,26 @@ will fail:
 - **Silence is an alarm.** Scheduled jobs check in with an outside service that alerts when
   one goes quiet, including when the whole server does.
 
-The library-slimming scripts have recovered **375 GB** of movies so far, and traced another
+The library-slimming scripts have recovered about **840 GB** of movies so far, and traced another
 620 GB to just [3% of the TV files](docs/library-slimming.md).
+
+## What it looks like
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/status-card.webp" alt="Status card: all systems operational, Plex online with 3 watching, 11 ms internet latency, 28 of 28 services running, storage and off-site backups">
+      <br><br>
+      <img src="docs/assets/weekly-recap.webp" alt="Weekly recap: 52 hours watched, 64 plays, 9 people watching, a chart of hours per day and posters of the most watched movies and shows">
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/discord-cards.webp" alt="Four Discord cards: a new movie on Plex, a requested show with some episodes ready, a downloaded season, and a warning that a download client can't be reached">
+    </td>
+  </tr>
+</table>
+
+What the server posts in Discord, made by the scripts in this repo. The titles, people and
+numbers are invented.
 
 ## What's here
 
@@ -46,7 +65,8 @@ The library-slimming scripts have recovered **375 GB** of movies so far, and tra
 | [**Library slimming**](docs/library-slimming.md) | Finds oversized remuxes and bloated encodes in Radarr and Sonarr and replaces them at a sane bitrate |
 | [**Media automation**](docs/media-automation.md) | Catches missed releases, clears stuck imports, retires seeded-out torrents, adds well-rated new titles, and strips unwanted audio and subtitle tracks with Tdarr |
 | [**Backups**](docs/backups.md) | Weekly appdata and flash archives, mirrored to a QNAP over SSH, with the irreplaceable subset sent off-site through restic |
-| [**Monitoring**](docs/monitoring.md) | Weekly health report, a live Discord status card, dead-man checks, and a redacted config inventory |
+| [**Requests**](docs/monitoring.md) | `/request` in Discord: search with artwork, pick seasons, follow a progress card, and hear when it's ready to watch |
+| [**Monitoring**](docs/monitoring.md) | Weekly health report, a live Discord status card, dead-man checks, viewing recaps, statistics for Grafana, and a redacted config inventory |
 | [**Security audit**](docs/security-audit.md) | Weekly hard rules, plus drift of the attack surface against an accepted baseline |
 | [**Books**](docs/books.md) | A Discord bot for ebook requests: family asks, admin approves, it lands on the Kindle |
 | [**Deal monitor**](deal-monitor/README.md) | Containerised watcher for open-box stock and sale prices. *Experimental: not yet working against a live store* |
@@ -132,7 +152,7 @@ scripts have fallen behind the repo and updates them, keeping the server's `DRY_
 | [`hype-gate.sh`](unraid/hype-gate.sh) | Adds trending titles that pass a fresh ratings check | Daily | Live, switch |
 | [`language-audit.sh`](unraid/language-audit.sh) | Lists files with no English or original-language audio | Weekly | Report, `--print` |
 | [`tdarr-requeue-errors.sh`](unraid/tdarr-requeue-errors.sh) | Retries files Tdarr failed on for temporary reasons | Weekly | Live, switch |
-| [`plex-collection-sort.sh`](unraid/plex-collection-sort.sh) | Puts film series in release order in Plex | By hand | Live, `--print` |
+| [`plex-collection-sort.sh`](unraid/plex-collection-sort.sh) | Puts film series in release order in Plex | Weekly | Live, `--print` |
 
 </details>
 
@@ -198,6 +218,7 @@ scripts have fallen behind the repo and updates them, keeping the server's `DRY_
 | [Tdarr plugin](tdarr/Tdarr_Plugin_hl01_Keep_English_And_Original.js) | Drops unwanted audio and subtitle tracks without re-encoding | Live |
 | [Tdarr preview](tdarr/preview-language-cleanup.js) | Shows what the plugin would change across the library | Report |
 | [`new-on-plex.py`](tautulli/new-on-plex.py) | Tautulli script that announces new movies and episodes in Discord with Plex artwork and buttons | Live, `--print` |
+| [`alerts/`](alerts) | Message templates for Grafana, Uptime Kuma and Tautulli, so every alert reads the same way | Templates |
 | [`book-requests/`](book-requests) | Discord bot for ebook requests and Send to Kindle | Service |
 | [`media-requests/`](media-requests) | Discord bot for movie and show requests through Seerr: search, artwork, season picker | Service |
 | [`deal-monitor/`](deal-monitor) | Open-box and sale price watcher | Service |
@@ -227,10 +248,13 @@ Set-Secret -Name RadarrApiKey   # prompts; same for SonarrApiKey
 [Unraid](https://unraid.net) ·
 [Radarr](https://radarr.video) ·
 [Sonarr](https://sonarr.tv) ·
+[Seerr](https://github.com/seerr-team/seerr) ·
 [Tdarr](https://tdarr.io) ·
 [Tautulli](https://tautulli.com) ·
 [Backrest](https://github.com/garethgeorge/backrest) ·
 [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated) ·
+[Grafana](https://grafana.com) ·
+[InfluxDB](https://www.influxdata.com) ·
 [Uptime Kuma](https://github.com/louislam/uptime-kuma) ·
 [healthchecks.io](https://healthchecks.io)
 
