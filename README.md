@@ -187,6 +187,7 @@ scripts have fallen behind the repo and updates them, keeping the server's `DRY_
 | [`plex-history.sh`](unraid/plex-history.sh) | Copies Tautulli's play history into InfluxDB, for a Grafana dashboard | Every 15 min | Live, `--print` |
 | [`container-stats.sh`](unraid/container-stats.sh) | Stores CPU and memory per container, and disk temperatures, in InfluxDB for Grafana | Every minute | Live, `--print` |
 | [`library-stats.sh`](unraid/library-stats.sh) | Works out how the Radarr and Sonarr library grew over the years, for Grafana | Daily | Live, `--print` |
+| [`desktop-status.sh`](unraid/desktop-status.sh) | Stores what Plex is playing right now in InfluxDB, for widgets on a PC | Every minute | Live, `--print` |
 | [`collect-inventory.sh`](unraid/collect-inventory.sh) | Dumps the server's configuration, secrets masked | By hand | Report |
 
 </details>
