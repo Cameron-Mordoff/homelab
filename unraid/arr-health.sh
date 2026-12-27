@@ -10,7 +10,7 @@
 #   - posts only when a problem has lasted (GRACE below)
 #   - posts it once, naming all the apps that see it
 #   - edits that same card when it clears, so nothing pings a second time
-#   - ignores "update available" (Diun reports container updates)
+#   - ignores "update available" (updates-card.sh reports those)
 #
 # An app that doesn't answer is skipped, not reported: Uptime Kuma does that.
 #

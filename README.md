@@ -180,6 +180,7 @@ scripts have fallen behind the repo and updates them, keeping the server's `DRY_
 | [`arr-health.sh`](unraid/arr-health.sh) | One Discord card per lasting Radarr/Sonarr problem, edited when it clears | Every 10 min | Report, `--print` |
 | [`download-cards.sh`](unraid/download-cards.sh) | One Discord card per title Radarr or Sonarr added, upgraded or removed; a season fills one card | Every 5 min | Live, `--print` |
 | [`now-playing.sh`](unraid/now-playing.sh) | A live Discord card per viewer and title, with the title's artwork: progress, end time, quality. Shrinks to a few lines when they stop | Every minute | Live, `--print` |
+| [`updates-card.sh`](unraid/updates-card.sh) | One card a week with the container, Unraid and plugin updates that are waiting. Knows what pinned versions are missing, and puts security fixes first | Daily | Report, `--print` |
 | [`notify-discord-agent.sh`](unraid/notify-discord-agent.sh) | Readable Unraid notifications in Discord, replaces the stock agent | On event | Live |
 | [`discord-status.sh`](unraid/discord-status.sh) | One live status card, edited in place | Every 5 min | Live |
 | [`request-status.sh`](unraid/request-status.sh) | Messages each requester a progress card | Every 10 min | Live, switch |

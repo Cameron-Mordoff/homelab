@@ -53,7 +53,7 @@ split by **what you should do about it**, so only one of them needs to reach a p
 | `#status` | One live status card, edited every 5 minutes (`discord-status.sh`) | - |
 | `#weekly` | `weekly-summary.sh`: a recap image with hours watched, a daily chart, the most watched posters and what was added. In the first week of January also `year-review.sh`, the same for the whole year | - |
 | `#server-reports` | Owner only. The full health report and security audit, every week (findings also go to `#critical`) | - |
-| `#updates` | Container image updates (Diun), Plex updates | - |
+| `#updates` | Owner only. One card a week with the updates that are waiting, security fixes first (`updates-card.sh`), and Plex updates | - |
 | `#new-on-plex` | A card per new movie or show, posted through Tautulli ([`new-on-plex.py`](../tautulli/new-on-plex.py)) | - |
 | `#now-playing` | Owner only. One live card per viewer and title: progress, end time, device and quality (`now-playing.sh`) | - |
 | `#downloads` | One card per title Radarr or Sonarr added, upgraded or removed (`download-cards.sh`), finished torrents that were cleaned up | - |
@@ -86,7 +86,7 @@ for a single indexer), posts one card, and edits that card when it clears. It ch
 good run, so its own silence is noticed.
 
 Webhook URLs live in each app's own config or in `*.conf` files on the flash drive, never here.
-Uptime Kuma checks services every minute without the Docker socket; Diun has it read-only.
+Uptime Kuma checks services every minute without the Docker socket.
 
 ## Server inventory
 

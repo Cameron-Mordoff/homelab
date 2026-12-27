@@ -43,6 +43,7 @@ SHOW_AFTER=25                 # seconds a stream must last before it gets a card
 GONE_AFTER=100                # seconds without the stream before its card is closed
 JOIN_MIN=20                   # the same title on the same device within this time joins the card again
 WATCHED_PCT=85                # from here on it counts as watched, as in Tautulli
+LOCAL_NAME="Someone at home"  # Tautulli calls a player that isn't signed in to Plex "Local"
 PING_URL=""                   # opened after every good run, so something notices when this stops
 # -----------------------------------------------------------------------------
 
@@ -55,7 +56,7 @@ exec 9> "$STATE_DIR/lock"; flock -n 9 || { echo "already running"; exit 0; }
 BRIDGE_IP=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}' 2>/dev/null)
 RENDER_TOKEN=$([ -n "$RENDERER_CONTAINER" ] && docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$RENDERER_CONTAINER" 2>/dev/null | sed -n 's/^AUTH_TOKEN=//p')
 export DISCORD_NOW_PLAYING_WEBHOOK STATE_DIR TAUTULLI_URL TAUTULLI_CONFIG PLEX_URL RENDERER_URL BRIDGE_IP RENDER_TOKEN \
-       LOOKS EVERY SHOW_AFTER GONE_AFTER JOIN_MIN WATCHED_PCT
+       LOOKS EVERY SHOW_AFTER GONE_AFTER JOIN_MIN WATCHED_PCT LOCAL_NAME
 
 python3 - "$@" <<'PY'
 import base64, hashlib, html, http.server, json, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request, uuid
@@ -353,7 +354,7 @@ def update(cards, s, now):
     slot = f"{s.get('user_id')}:{s.get('machine_id') or s.get('player')}:{key}"
     card = cards.get(slot)
     if not card:
-        card = cards[slot] = {"kind": s["media_type"], "key": key, "who": s.get("friendly_name") or "Someone", "first": now, "items": {}, "message": None,
+        card = cards[slot] = {"kind": s["media_type"], "key": key, "who": E["LOCAL_NAME"] if not num(s.get("user_id")) else s.get("friendly_name") or "Someone", "first": now, "items": {}, "message": None,
                               "title": (s.get("grandparent_title") if tv else s.get("title")) or "Untitled", "year": "" if tv else s.get("year") or "",
                               "art": s.get("art") or "", "poster": (s.get("grandparent_thumb") if tv else s.get("thumb")) or "", "server": "", "state": "", "since": now}
     length, at = num(s.get("duration")) / 1000, num(s.get("view_offset")) / 1000
