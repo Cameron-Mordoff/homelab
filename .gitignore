@@ -22,6 +22,11 @@ deal-monitor/config/watchlist.yaml
 *.db-wal
 *.db-shm
 
+# desktop-widgets: your addresses and location, downloaded posters, the compiled helper
+desktop-widgets/Homelab/@Resources/Local.inc
+desktop-widgets/Homelab/@Resources/Posters/
+desktop-widgets/Homelab/@Resources/Bin/*.exe
+
 # Python
 __pycache__/
 *.pyc

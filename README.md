@@ -222,6 +222,7 @@ scripts have fallen behind the repo and updates them, keeping the server's `DRY_
 | [`alerts/`](alerts) | Message templates for Grafana, Uptime Kuma and Tautulli, so every alert reads the same way | Templates |
 | [`book-requests/`](book-requests) | Discord bot for ebook requests and Send to Kindle | Service |
 | [`media-requests/`](media-requests) | Discord bot for movie and show requests through Seerr: search, artwork, season picker | Service |
+| [`desktop-widgets/`](desktop-widgets) | Rainmeter widgets for a Windows desktop: server health, Plex, coming up, internet, PC and weather | Skins |
 | [`deal-monitor/`](deal-monitor) | Open-box and sale price watcher | Service |
 
 </details>
