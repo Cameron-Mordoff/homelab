@@ -163,6 +163,7 @@ scripts have fallen behind the repo and updates them, keeping the server's `DRY_
 | [`heartbeat.sh`](unraid/heartbeat.sh) | Tells healthchecks.io the server is alive | Every 5 min | Live |
 | [`tautulli-recent-gate.sh`](unraid/tautulli-recent-gate.sh) | Keeps old items out of the "new on Plex" feed | Hourly | Live, switch |
 | [`plex-history.sh`](unraid/plex-history.sh) | Copies Tautulli's play history into InfluxDB, for a Grafana dashboard | Every 15 min | Live, `--print` |
+| [`container-stats.sh`](unraid/container-stats.sh) | Stores CPU and memory per container, and disk temperatures, in InfluxDB for Grafana | Every minute | Live, `--print` |
 | [`collect-inventory.sh`](unraid/collect-inventory.sh) | Dumps the server's configuration, secrets masked | By hand | Report |
 
 </details>
