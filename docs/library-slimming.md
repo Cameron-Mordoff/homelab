@@ -11,7 +11,7 @@ Real numbers from the library these were built against:
 
 | | Before | Reclaimable | Where |
 |---|---|---|---|
-| Movies | — | **375 GB** (done) | oversized 1080p Blu-ray rips |
+| Movies | — | **~840 GB** (done) | oversized 1080p Blu-ray rips |
 | TV | 5.1 TB | **~620 GB** | **174 files** — mostly remux documentaries |
 
 That TV number is the whole point: 620 GB sitting in 174 of 5,422 files. Three percent of
