@@ -93,6 +93,11 @@ the TRaSH `Language: Not Original` custom format at -10000 does the same job. En
 subtitles for foreign audio come from Bazarr (a language profile with *exclude if matching
 audio*), not from the arr apps — release titles don't say which subtitles they carry.
 
+**Audio description.** Some groups post a second copy of a WEB-DL named `with Audio
+Description`, whose only audio track is narrated for blind viewers. It is tagged English and
+scores the same as the normal release, so a custom `Audio Description` format (matched on the
+release title) sits at -10000 in Radarr, Sonarr and Radarr 4K.
+
 ## The counterintuitive part: cutoff belongs at the *bottom*
 
 Both Radarr and Sonarr rank a file by its **position** in the quality profile's item list

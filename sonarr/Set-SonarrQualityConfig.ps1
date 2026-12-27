@@ -197,6 +197,11 @@ $CustomFormatScores = @{
     # tags would block foreign films' original-language releases).
     'Foreign Multi/Dub'    = -10000
 
+    # Rejects "with Audio Description" releases, where the only audio track is the
+    # narrated one for blind viewers. Kitsune posts them next to the normal WEB-DL
+    # and both score as WEB Tier 01, so it was a coin toss which one got grabbed.
+    'Audio Description'    = -10000
+
     # NOT scoring 'x265 (HD)' at -10000, which is the usual TRaSH recommendation.
     # That guidance exists because HD x265 releases are often lazy re-encodes of a
     # WEB source. But in THIS library x265 is 1240 files averaging 1.92 GiB/h,
@@ -233,6 +238,22 @@ $CustomFormatDefinitions = @(
                 negate         = $false
                 required       = $true
                 fields         = @(@{ name = 'value'; value = '\b(MULTI|ITA|iTA-ENG|German[ ._-]?DL|FRENCH|TRUEFRENCH|VFF|VOSTFR|SPANISH|CASTELLANO|LATINO|RUS|PL|POLISH|HUN|CZ)\b' })
+            }
+        )
+    }
+    @{
+        # Lookarounds instead of \b, because \b doesn't break on the underscores in
+        # names like Show_S01E09_with_Audio_Description_1080p. A bare "AD" tag is
+        # left out on purpose: it would match titles like "Local Ad" and "Ad Astra".
+        name                            = 'Audio Description'
+        includeCustomFormatWhenRenaming = $false
+        specifications                  = @(
+            @{
+                name           = 'Audio description in title'
+                implementation = 'ReleaseTitleSpecification'
+                negate         = $false
+                required       = $true
+                fields         = @(@{ name = 'value'; value = '(?<![a-z])(Audio[ ._-]*Descri(ption|ptive|bed)|Descri(ptive|bed)[ ._-]*(Audio|Video))(?![a-z])' })
             }
         )
     }

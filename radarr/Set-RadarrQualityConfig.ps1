@@ -112,6 +112,7 @@ $CustomFormatScores = @{
     'LQ'                = -10000
     'BR-DISK'           = -10000
     '3D'                = -10000
+    'Audio Description' = -10000   # only audio track is the narrated one for blind viewers
     'HD Bluray Tier 01' = 100
     'HD Bluray Tier 02' = 50
     # WEB release-group tiers. Kept below the Bluray tiers and small: they only

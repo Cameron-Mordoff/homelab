@@ -10,8 +10,8 @@
        - HDR / audio / release-tier / unwanted CFs imported from TRaSH Guides JSON,
          pinned to one commit ($TrashCommit) so re-runs are reproducible.
        - The anti-fake CFs (No-RlsGroup, Obfuscated, Retags, Bad Dual Groups,
-         LQ (Release Title), Hardsub) cloned from the main 1080p Radarr, so both
-         instances reject the same junk.
+         LQ (Release Title), Hardsub) and Audio Description cloned from the main
+         1080p Radarr, so both instances reject the same junk.
        Existing CFs with the same name are updated in place.
 
     2. Quality Definitions (Settings > Quality) for the 2160p qualities only.
@@ -117,7 +117,7 @@ $TrashCfScores = [ordered]@{
     'av1'                = -10000  # no AV1 hardware decode on the Apple TV
 }
 
-# Cloned from the main Radarr by name (Hardsub is custom, not TRaSH).
+# Cloned from the main Radarr by name (Hardsub and Audio Description are custom, not TRaSH).
 $SourceCfScores = [ordered]@{
     'No-RlsGroup'        = -10000
     'Obfuscated'         = -10000
@@ -125,6 +125,7 @@ $SourceCfScores = [ordered]@{
     'Bad Dual Groups'    = -10000
     'LQ (Release Title)' = -10000
     'Hardsub'            = -10000
+    'Audio Description'  = -10000  # only audio track is the narrated one for blind viewers
 }
 
 # Size targets in GiB per HOUR (what the Radarr UI sliders display).
