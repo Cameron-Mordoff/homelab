@@ -26,8 +26,10 @@ Optionally, `DISCORD_REPORT_WEBHOOK` in the conf file posts the full report to a
 channel every run, so routine weeks can stay out of the alerts channel.
 
 **`unraid/discord-status.sh`** keeps one live status card in a Discord channel, edited every
-5 minutes: overall state, server, storage, containers, off-site backup ages, Plex and internet.
-It never wakes sleeping disks and checks the backup repo at most every 30 minutes.
+5 minutes: Plex, internet, services, storage and off-site backup ages, with anything wrong
+listed at the top. The card is an image, drawn by the Grafana image renderer container from a
+page the script serves on Docker's own network. If drawing fails, the same facts are posted as
+text. It never wakes sleeping disks and checks the backup repo at most every 30 minutes.
 
 Nothing on the server can report the server being down, so the scheduled jobs also ping
 [healthchecks.io](https://healthchecks.io), which alerts when a ping is late:
