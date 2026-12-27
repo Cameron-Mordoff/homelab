@@ -54,7 +54,8 @@ split by **what you should do about it**, so only one of them needs to reach a p
 | `#weekly` | `weekly-summary.sh`: a recap image with hours watched, a daily chart, the most watched posters and what was added. In the first week of January also `year-review.sh`, the same for the whole year | - |
 | `#server-reports` | Owner only. The full health report and security audit, every week (findings also go to `#critical`) | - |
 | `#updates` | Container image updates (Diun), Plex updates | - |
-| `#new-on-plex`, `#now-playing`, `#downloads` | Tautulli and Radarr/Sonarr activity | - |
+| `#new-on-plex`, `#now-playing` | Tautulli activity | - |
+| `#downloads` | One card per title Radarr or Sonarr added, upgraded or removed (`download-cards.sh`), finished torrents that were cleaned up | - |
 | `#changelog` | Pushes to this repo | - |
 | `#requests` | One card per request, edited until it's ready, and `/request` itself ([`media-requests`](../media-requests) bot) | - |
 | `#books` | New books in the Calibre library (`book-requests` bot) | - |

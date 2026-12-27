@@ -158,6 +158,7 @@ scripts have fallen behind the repo and updates them, keeping the server's `DRY_
 | [`weekly-summary.sh`](unraid/weekly-summary.sh) | Draws a recap of the week: hours watched, plays, a daily chart and the most watched posters | Weekly | Report, `--print` |
 | [`year-review.sh`](unraid/year-review.sh) | The year in five images: top shows and movies, genres, busiest hours, records. Optional private version per person | Yearly | Report, `--print` |
 | [`arr-health.sh`](unraid/arr-health.sh) | One Discord card per lasting Radarr/Sonarr problem, edited when it clears | Every 10 min | Report, `--print` |
+| [`download-cards.sh`](unraid/download-cards.sh) | One Discord card per title Radarr or Sonarr added, upgraded or removed; a season fills one card | Every 5 min | Live, `--print` |
 | [`notify-discord-agent.sh`](unraid/notify-discord-agent.sh) | Readable Unraid notifications in Discord, replaces the stock agent | On event | Live |
 | [`discord-status.sh`](unraid/discord-status.sh) | One live status card, edited in place | Every 5 min | Live |
 | [`request-status.sh`](unraid/request-status.sh) | Messages each requester a progress card | Every 10 min | Live, switch |
