@@ -5,8 +5,6 @@
 # Docker autostart runs before the host's resolver is ready. Containers that
 # start in that window can stay broken until restarted:
 #   binhex-plex - started with an empty resolv.conf, so items stayed unmatched
-#   Doplarr     - hung after "Starting messaging process" and never reached
-#                 the Discord gateway (offline ~37h after the 2026-11-23 boot)
 # This waits until the host resolves DNS and each container is running, waits
 # another SETTLE seconds, then restarts each container once. It logs to syslog
 # under the tag "boot-restart".
@@ -14,7 +12,7 @@
 # Schedule from the User Scripts plugin: "At Startup of Array"
 # =============================================================================
 
-CONTAINERS=(binhex-plex Doplarr)
+CONTAINERS=(binhex-plex)
 SETTLE=180          # seconds after DNS + containers are up before restarting
 MAX_WAIT=1200       # give up waiting after this many seconds
 DNS_TEST="discord.com"

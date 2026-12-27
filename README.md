@@ -198,6 +198,7 @@ scripts have fallen behind the repo and updates them, keeping the server's `DRY_
 | [Tdarr preview](tdarr/preview-language-cleanup.js) | Shows what the plugin would change across the library | Report |
 | [`new-on-plex.py`](tautulli/new-on-plex.py) | Tautulli script that announces new movies and episodes in Discord with Plex artwork and buttons | Live, `--print` |
 | [`book-requests/`](book-requests) | Discord bot for ebook requests and Send to Kindle | Service |
+| [`media-requests/`](media-requests) | Discord bot for movie and show requests through Seerr: search, artwork, season picker | Service |
 | [`deal-monitor/`](deal-monitor) | Open-box and sale price watcher | Service |
 
 </details>

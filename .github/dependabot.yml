@@ -11,7 +11,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: pip
-    directories: [/book-requests, /deal-monitor]
+    directories: [/book-requests, /deal-monitor, /media-requests]
     schedule:
       interval: monthly
     groups:
@@ -19,7 +19,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: docker
-    directories: [/book-requests, /deal-monitor]
+    directories: [/book-requests, /deal-monitor, /media-requests]
     schedule:
       interval: monthly
     groups:

@@ -56,8 +56,12 @@ split by **what you should do about it**, so only one of them needs to reach a p
 | `#updates` | Container image updates (Diun), Plex updates | - |
 | `#new-on-plex`, `#now-playing`, `#downloads` | Tautulli and Radarr/Sonarr activity | - |
 | `#changelog` | Pushes to this repo | - |
-| `#requests` | Seerr request events; `/request` via the bot | - |
+| `#requests` | Seerr request events; `/request` via the [`media-requests`](../media-requests) bot | - |
 | `#books` | New books in the Calibre library (`book-requests` bot) | - |
+
+**[`media-requests/`](../media-requests)** answers `/request`: search with what's already on Plex marked, a card
+with artwork and a season picker, and a request made as that person's own Seerr account, so their limits
+apply. `/link` (owner only) connects a Discord user to a Seerr account.
 
 **`unraid/request-status.sh`** (every 10 minutes) DMs each requester one live status card for
 their Seerr request, edited in place: episodes on Plex, download progress and ETA from the

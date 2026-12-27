@@ -30,7 +30,7 @@
 #
 # Schedule from the User Scripts plugin: */10 * * * *
 # Secrets go in CONF_FILE (never in this repo):
-#   DISCORD_BOT_TOKEN="..."            # same token as the Doplarr container
+#   DISCORD_BOT_TOKEN="..."            # same token as the media-requests bot
 #   WARN_CHANNEL_ID="..."              # #warnings
 #   FALLBACK_CHANNEL_ID="..."          # #requests
 #   SEERR_PUBLIC_URL="https://..."     # optional: the "Request something else" button
@@ -49,7 +49,7 @@ PLEX_URL="http://localhost:32400"       # only asked for its server id, for the 
 RADARR_CONFIG="/mnt/user/appdata/radarr/config.xml"
 SONARR_CONFIG="/mnt/user/appdata/sonarr/config.xml"
 
-SKIP_USERS="1"              # Seerr user ids that never get DMs (1 = admin)
+SKIP_USERS=""               # Seerr user ids that never get DMs, separated by spaces
 STALL_HOURS=24              # aired + requested this long with no release -> warn
 ADMIN_NAME="Cam"            # "... has been told", when a download has a problem
 DRY_RUN=false               # true = print the cards, send nothing, save nothing
