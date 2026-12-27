@@ -20,12 +20,20 @@
 # FAILURE MODE: if this stops running, new items stop posting about two days
 # later - hence the healthchecks.io ping.
 #
+# SKIPS ITS TURN WHILE TAUTULLI IS STOPPED: on Mondays the appdata backup stops
+# Tautulli and archives this database at about 03:05, just when this script
+# runs. Even reading a SQLite database in WAL mode creates and removes its
+# -wal and -shm files, and tar then marks the whole backup as failed. A skipped
+# turn doesn't ping, so a Tautulli that stays down (or was renamed) is noticed
+# after the grace period.
+#
 # Schedule from the User Scripts plugin: hourly ("5 * * * *"). Idempotent;
 # only touches the DB when the dates change.
 # =============================================================================
 
 # ----------------------------- CONFIG ---------------------------------------
 TAUTULLI_DB="/mnt/user/appdata/tautulli/tautulli.db"
+TAUTULLI_CONTAINER="tautulli"
 NOTIFIER_IDS="43 39"        # space-separated; 43 = #new-on-plex card (tautulli/new-on-plex.py),
                             # 39 = the old webhook, off but kept ready to switch back
 DATE_FMT="+%m-%d-%Y"        # must match Tautulli's date_format (MM-DD-YYYY)
@@ -41,6 +49,11 @@ log() { echo "[$(date '+%F %T')] $*"; }
 hc()  { [[ -r "$HC_KEY_FILE" ]] || return 0
         curl -fsS -m 10 --retry 3 -o /dev/null "https://hc-ping.com/$(<"$HC_KEY_FILE")/$HC_SLUG$1" || true; }
 die() { log "FATAL: $*"; hc /fail; exit 1; }
+
+# Must come before anything that opens the database.
+if [[ "$(docker inspect -f '{{.State.Running}}' "$TAUTULLI_CONTAINER" 2>/dev/null)" != true ]]; then
+    log "container '$TAUTULLI_CONTAINER' isn't running (backup?) - skipping this turn"; exit 0
+fi
 
 command -v jq >/dev/null || die "jq not found"
 command -v sqlite3 >/dev/null || die "sqlite3 not found"
