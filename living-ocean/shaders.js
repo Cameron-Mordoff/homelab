@@ -390,5 +390,32 @@ const STARDOT = HEAD + `
 in vec4 tint; out vec4 o;
 void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = dot(q, q); o = vec4(tint.rgb * tint.a * exp(-r * 3.2) * smoothstep(1., .5, r), 0.); }`;
 
-return { QUAD, NOISE3, NOISE2, WAVES, SKY, SCENE, STAR, STARDOT };
+const COPY = HEAD + `uniform sampler2D uKept; out vec4 o; void main() { o = vec4(texelFetch(uKept, ivec2(gl_FragCoord.xy), 0).rgb, 1.); }`;
+
+// Pelicans: flat pictures in the air, lit by the same sun and sky as the sand
+const BIRD = `#version 300 es
+precision highp float;
+uniform vec4 uBird[8], uWing[8]; uniform vec2 uRes; uniform float uViewAz, uSpan, uHorizon; out vec3 at; out vec2 blend; out float az;
+void main() {
+  vec4 b = uBird[gl_InstanceID], w = uWing[gl_InstanceID]; vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
+  float wide = uRes.x / uRes.y; az = b.x; at = vec3(c.x * sign(w.w) * .5 + .5, .5 - c.y * .5, w.x); blend = vec2(w.y, w.z);
+  vec2 q = vec2((b.x - uViewAz + c.x * b.z * abs(w.w)) / uSpan + .5, (b.y + c.y * b.z) / uSpan * wide + uHorizon);
+  gl_Position = vec4(q * 2. - 1., 0., 1.);
+}`;
+const BIRDDOT = HEAD + VIEW + `
+precision highp sampler2DArray;
+in vec3 at; in vec2 blend; in float az; uniform sampler2DArray uPelican; uniform float uHaze, uVisible, uFlash, uSeen, uAway;
+uniform vec3 uSun, uMoon, uSunGround, uMoonGround, uAmbient, uTown; out vec4 o;
+void main() {
+  vec4 p = mix(texture(uPelican, at, -.6), texture(uPelican, vec3(at.xy, blend.x), -.6), blend.y); if (p.a < .004) discard;
+  vec3 skin = pow(p.rgb / p.a, vec3(2.2)); vec2 back = -vec2(sin(az), cos(az));
+  vec2 lit = vec2(max(uSun.y, 0.) * .5 + max(dot(uSun.xz, back), 0.) * .7, max(uMoon.y, 0.) * .5 + max(dot(uMoon.xz, back), 0.) * .7);
+  vec3 col = skin / PI * (uAmbient * PI * mix(.95, .6, at.y) + uSunGround * lit.x + uMoonGround * lit.y);
+  float ext = 3. / uVisible, foggy = smoothstep(9000., 1500., uVisible);
+  col = mix(mix(sky(az, .012, 4.).rgb, uAmbient * vec3(.92, .95, 1.) + uTown * .3, foggy), col, exp(-uAway * max(ext * .8, uHaze * .6))) * (1. + uFlash * .12);
+  vec2 c = gl_FragCoord.xy / uRes - .5; col *= 1. - .22 * dot(c, c) * 1.4;
+  o = vec4(film(col), 1.) * p.a * uSeen;
+}`;
+
+return { QUAD, NOISE3, NOISE2, WAVES, SKY, SCENE, STAR, STARDOT, COPY, BIRD, BIRDDOT };
 })();

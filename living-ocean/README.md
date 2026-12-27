@@ -1,7 +1,7 @@
 # Living Ocean
 
 A live wallpaper for [Wallpaper Engine](https://www.wallpaperengine.io): the sea from a bluff, as it is
-right now at a place you choose. Everything is drawn as it runs with WebGL, without photos or video.
+right now at a place you choose. It is drawn as it runs with WebGL. Only the pelicans are pictures.
 
 ![Sunrise over the sea, with small clouds and the sun's reflection on the water](../docs/assets/living-ocean.webp)
 
@@ -11,6 +11,7 @@ right now at a place you choose. Everything is drawn as it runs with WebGL, with
 | **Clouds, fog, rain, wind** | The weather, every 15 minutes | [Open-Meteo](https://open-meteo.com), free for non-commercial use |
 | **Waves** | Height, period and direction of the swell, every hour | Open-Meteo |
 | **Waterline** | The tide, with sand that stays wet as it falls | [NOAA](https://tidesandcurrents.noaa.gov) |
+| **Pelicans** | Daylight. About every four minutes, one or a line of up to eight glides past | Made up |
 
 Two monitors show one wide view, with the same waves on both.
 
@@ -36,8 +37,9 @@ file, and an update leaves it alone. Then pick **Living Ocean** in Wallpaper Eng
 | **This monitor shows** | Automatic, the middle, the left half or the right half |
 | **Weather** | Live, or always clear, a few clouds, overcast, fog, rain or storm |
 | **Time-lapse** | The next 24 hours in 3 minutes, over and over |
-| **Frames per second** | 15, 30 or 60 |
+| **Frames per second** | 15, 30 or 60, for the sea. Pelicans always move at the full rate Wallpaper Engine allows |
 | **Sharpness** | Lower uses less power |
+| **Pelicans** | On or off |
 
 ## Good to know
 
@@ -55,4 +57,4 @@ file, and an update leaves it alone. Then pick **Living Ocean** in Wallpaper Eng
   `?time=2026-12-27T12:34Z&weather=fair&side=left` for the sunrise in the picture above.
 
 The star positions come from [d3-celestial](https://github.com/ofrohn/d3-celestial), under the license in
-[`stars.LICENSE.txt`](stars.LICENSE.txt).
+[`stars.LICENSE.txt`](stars.LICENSE.txt). The pelican was made with Google Gemini.

@@ -2,7 +2,7 @@
 (() => {
   const place = window.LOCAL, R = Math.PI / 180, SHORE = place.viewAzimuth * R;
   const query = new URLSearchParams(location.search), canvas = document.getElementById('view');
-  const settings = { side: query.get('side') || 'auto', weather: query.get('weather') || 'live', timelapse: query.has('timelapse'), fps: 30, limit: 30, scale: +(query.get('scale') || 1) };
+  const settings = { side: query.get('side') || 'auto', weather: query.get('weather') || 'live', timelapse: query.has('timelapse'), fps: 60, limit: 30, scale: +(query.get('scale') || 1), pelicans: true };
   const VIEW = 62 * R, HORIZON = .455;                             // width of one monitor's view, height of the horizon
   const MAP = [2560, 1280], MAP_SPAN = 116 * R, NOISE = 96, WAVE = 256, TILES = [67, 19, 5.3];
 
@@ -50,9 +50,9 @@
   const fill = () => { gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   const mips = tex => { gl.activeTexture(gl.TEXTURE15); gl.bindTexture(tex.target, tex.id); gl.generateMipmap(tex.target); gl.bindTexture(tex.target, null); };
 
-  let sky, scene, waves, dots, noise, surface, waveTex, maps, starList, starCount;
+  let sky, scene, waves, dots, copy, birds, noise, surface, waveTex, maps, starList, starCount;
   try {
-    sky = program(Shaders.QUAD, Shaders.SKY); scene = program(Shaders.QUAD, Shaders.SCENE); waves = program(Shaders.QUAD, Shaders.WAVES); dots = program(Shaders.STAR, Shaders.STARDOT, 'star');
+    sky = program(Shaders.QUAD, Shaders.SKY); scene = program(Shaders.QUAD, Shaders.SCENE); waves = program(Shaders.QUAD, Shaders.WAVES); dots = program(Shaders.STAR, Shaders.STARDOT, 'star'); copy = program(Shaders.QUAD, Shaders.COPY); birds = program(Shaders.BIRD, Shaders.BIRDDOT);
     const make3 = program(Shaders.QUAD, Shaders.NOISE3), make2 = program(Shaders.QUAD, Shaders.NOISE2);
     noise = texture(gl.TEXTURE_3D, gl.RGBA8, [NOISE, NOISE, NOISE]);
     for (let z = 0; z < NOISE; z++) { into(noise, z); use(make3, { uSlice: z, uSize: NOISE }); fill(); }
@@ -168,6 +168,52 @@
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArrays(gl.POINTS, 0, starCount + 4); gl.disable(gl.BLEND);
   }
 
+  // ---- Pelicans. A line of them may pass every few minutes. Which, where and when follows from the clock, so a line that
+  // leaves one monitor arrives on the other
+  const empty = gl.createVertexArray(), PASS = 150, BEAT = 2.1, STEPS = 24, HIGH = 22; let pelican = null;
+  if (window.PELICAN) {
+    const img = new Image(); img.onload = () => {
+      const size = img.height / 4, cut = document.createElement('canvas'), pen = cut.getContext('2d'); cut.width = cut.height = size;
+      const tex = texture(gl.TEXTURE_2D_ARRAY, gl.RGBA8, [size, size, STEPS], gl.CLAMP_TO_EDGE); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      for (let i = 0; i < STEPS; i++) { pen.clearRect(0, 0, size, size); pen.drawImage(img, -(i % 6) * size, -Math.floor(i / 6) * size); gl.bindTexture(tex.target, tex.id); gl.texSubImage3D(tex.target, 0, 0, 0, i, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, cut); }
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); mips(tex); pelican = tex;
+    }; img.src = window.PELICAN;
+  }
+  const chance = (n, i) => { const x = Math.sin((n % 9973) * 12.9898 + i * 78.233) * 43758.5453; return x - Math.floor(x); };
+  function flock(t) {
+    const n = Math.floor(t / PASS), r = i => chance(n, i); if (r(0) > .62) return null;
+    // Along the bluff at eye level, or low over the breaking waves
+    const near = r(1) < .55, away = near ? 34 + 34 * r(2) : 112 + 45 * r(2), high = near ? HIGH - 5 + 9 * r(3) : 2.6 + 2 * r(3), dir = r(4) < .5 ? -1 : 1, count = 1 + Math.floor(Math.sqrt(r(5)) * 7.99);
+    const speed = 9 + 2.5 * r(6), start = -dir * (away * 1.95 + 5), age = t - n * PASS - 20 * r(7), list = [];
+    for (let i = 0; i < Math.min(count, 8); i++) {
+      const s = j => chance(n * 8 + i, j + 20), x = start + dir * (age * speed - i * 2.9 - 1.1 * s(0)), z = away + i * .5 + s(1), far = Math.hypot(x, z);
+      // Some beats, then a glide; each bird starts a moment after the one in front
+      const beats = 4 + Math.floor(3 * r(8)), round = beats / BEAT + 3.2 + 2.5 * r(9), own = (age + 100 - i * .42 - .25 * s(2)) % round, wing = own < beats / BEAT ? own * BEAT * STEPS % STEPS : 0;
+      const climb = own < beats / BEAT ? own * BEAT / beats : 1 - (own - beats / BEAT) / (round - beats / BEAT), y = high + .8 * (s(3) - .5) + .5 * climb * climb * (3 - 2 * climb), at = Math.floor(wing);
+      list.push({ x, far, bird: [Math.atan2(x, z), (y - HIGH) / far, .95 / far, 0], wing: [at, (at + 1) % STEPS, wing - at, dir * (.4 + .6 * z / far)] });
+    }
+    return Math.abs(list[0].x) > Math.abs(start) + 45 ? null : { list, away };
+  }
+  const daylight = w => pelican && settings.pelicans ? step(-5, -2.5, l.deg) * (1 - step(.3, .8, w.storm)) : 0;
+  function inView(t, w) { const f = daylight(w) > 0 && ready >= 2 ? flock(t) : null; return !!f && f.list.some(b => Math.abs(b.bird[0] - mapAz()) < VIEW / 2 + .06); }
+  // They are too fast for the pace of the sea. So while some are in view, the finished sea is kept, and they are drawn over it
+  // as often as Wallpaper Engine allows
+  let kept = null, latest = null;
+  function keep() {
+    if (!kept || kept.size[0] !== canvas.width || kept.size[1] !== canvas.height) { if (kept) gl.deleteTexture(kept.id); kept = texture(gl.TEXTURE_2D, gl.RGBA8, [canvas.width, canvas.height], gl.CLAMP_TO_EDGE); }
+    return kept;
+  }
+  function birdsOver(t) {
+    into(null); use(copy, { uKept: kept }); fill();          // not blitFramebuffer: the browser clears the canvas after it
+    drawBirds(t, latest.w, latest.values);
+  }
+  function drawBirds(t, w, values) {
+    const seen = daylight(w), f = flock(t); if (!f || !seen) return;
+    const all = [...f.list, ...Array(8 - f.list.length).fill({ bird: [0, 0, 0, 0], wing: [0, 0, 0, 1] })];
+    use(birds, { ...values, uBird: new Float32Array(all.flatMap(b => b.bird)), uWing: new Float32Array(all.flatMap(b => b.wing)), uPelican: pelican, uSeen: seen, uAway: f.away });
+    gl.bindVertexArray(empty); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.list.length); gl.disable(gl.BLEND);
+  }
+
   // ---- Land on the horizon and boats
   const land = new Float32Array(64); let landAz = [0, 1];
   if (place.island && place.island.length > 1) {
@@ -198,12 +244,13 @@
     const older = ready < 2 ? shown : (shown + 2) % 3, moved = i => [drift[0] - drawnAt[i][0], drift[1] - drawnAt[i][1]];
     const view = { uRes: [canvas.width, canvas.height], uViewAz: mapAz(), uSpan: VIEW, uHorizon: HORIZON, uMapAz: mapAz(), uMapSpan: MAP_SPAN, uMix: ready < 2 ? 1 : Math.min(strip / strips, 1), uSkyA: maps[older], uSkyB: maps[shown], uMoved: [...moved(older), ...moved(shown)] };
     const night = l.dark * step(.02, .5, 1 - l.cover * .4);
-    into(null);
-    use(scene, { ...view, ...pulse(t, w), uTime: t % 86400, uBeat: t % 512, uTide: Weather.tideAt(ms), uWet: Weather.wetLevel(ms) + .22 + .2 * w.swell, uSwell: w.swell * 1.45, uSide: Math.sin((w.swellFrom * R - SHORE)) , uWind: w.wind,
+    const flying = inView(t, w); into(flying ? keep() : null);
+    const values = { ...view, ...pulse(t, w), uTime: t % 86400, uBeat: t % 512, uTide: Weather.tideAt(ms), uWet: Weather.wetLevel(ms) + .22 + .2 * w.swell, uSwell: w.swell * 1.45, uSide: Math.sin((w.swellFrom * R - SHORE)) , uWind: w.wind,
       uVisible: Math.max(w.visibility, 200), uRain: Math.min(w.rain / 5, 1), uFlash: flash, uFlashAz: flashAz, uExposed: l.moon[1] > -.02 ? 1.4 * (.12 + .88 * l.dark) + .5 * (1 - l.dark) : 0,
       uSun: l.sun, uMoon: l.moon, uSunI: l.sunI, uMoonI: l.moonI, uSunGround: l.sunGround, uMoonGround: l.moonGround, uMoonPhase: l.sun, uAmbient: l.ambient, uTown: l.town, uMoonSize: .0085, uHaze: l.haze,
-      uWaves: waveTex, uSurface: surface, uTile: [...TILES, 0], uIsland: land, uIslandAz: landAz, uBoat: boats(ms).map((v, i) => i % 4 === 3 ? night * .9 * step(1500, 9000, w.visibility) : v) });
-    fill(); drawStars(ms, t, l, view);
+      uWaves: waveTex, uSurface: surface, uTile: [...TILES, 0], uIsland: land, uIslandAz: landAz, uBoat: boats(ms).map((v, i) => i % 4 === 3 ? night * .9 * step(1500, 9000, w.visibility) : v) };
+    use(scene, values); fill(); drawStars(ms, t, l, view);
+    latest = flying ? { w: { ...w }, values } : null; if (flying) birdsOver(t);
     return true;
   }
   // ---- Wallpaper Engine
@@ -214,6 +261,7 @@
       if (p.timelapse) { settings.timelapse = p.timelapse.value; skyRestart(); }
       if (p.fps) settings.limit = +p.fps.value;
       if (p.sharpness) settings.scale = +p.sharpness.value;
+      if (p.pelicans) settings.pelicans = p.pelicans.value;
     },
     applyGeneralProperties(p) { if (p.fps) settings.fps = p.fps; },
   };
@@ -224,16 +272,19 @@
     if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; }
   }
   const began = Date.now(), fixed = query.get('time') ? Date.parse(query.get('time')) : null;
-  let last = performance.now() / 1000, due = 0;
-  function run() {
+  let last = performance.now() / 1000, due = 0, more = 0, ahead = null;
+  function run(frame) {
     requestAnimationFrame(run);
-    const now = performance.now() / 1000, dt = Math.min(now - last, 1), interval = 1 / Math.min(settings.fps, settings.limit); last = now; due += dt;
-    if (due < interval - .002) return;
+    const now = frame / 1000, dt = Math.min(Math.max(now - last, 0), 1), interval = 1 / Math.min(settings.fps, settings.limit), quick = 1 / settings.fps; last = now; due += dt; more += dt;
+    // The time of day, but as even as the frames
+    const gap = Date.now() - frame; ahead = ahead === null || Math.abs(gap - ahead) > 60 ? gap : ahead + (gap - ahead) * .02; const ms = frame + ahead;
+    if (due < interval - .002) { if (latest && more > quick - .002) { more = Math.max(0, more - quick) % quick; birdsOver(ms / 1000); } return; }
+    more = 0;
     const passed = due; due = Math.max(0, due - interval) % interval; resize();
     // Waves and time-lapse (the next 24 hours, over and over) follow the clock, so both monitors show the same
-    const ms = Date.now(), shownTime = settings.timelapse ? ms + ms * 480 % 864e5 : fixed ? fixed + (ms - began) : ms;
+    const shownTime = settings.timelapse ? ms + ms * 480 % 864e5 : fixed ? fixed + (ms - began) : ms;
     if (draw(shownTime, ms / 1000, passed)) canvas.style.opacity = 1;
   }
-  if (query.has('test')) window.OCEAN = { part: { waves: t => drawWaves(t, Weather.step(0)), sky: () => drawSky(l, Weather.step(0), 1) }, frame: (t, dt = 1 / 30) => draw(lightAt, t, dt), gl, canvas, settings, resize, Weather, light: () => l, still(ms, t, n = 3) { resize(); skyRestart(); lightAt = -1e9; planetsAt = 0; let done = 0; for (let i = 0; i < 200 && done < n; i++) if (draw(ms, t, 1 / 30) && ready >= 2) done++; gl.finish(); canvas.style.transition = 'none'; canvas.style.opacity = 1; return l && { sun: l.deg, moon: l.m.el / R, lit: l.m.lit, cover: l.cover }; } };
-  else { Weather.start(); run(); }
+  if (query.has('test')) window.OCEAN = { flock, part: { waves: t => drawWaves(t, Weather.step(0)), sky: () => drawSky(l, Weather.step(0), 1) }, frame: (t, dt = 1 / 30) => draw(lightAt, t, dt), gl, canvas, settings, resize, Weather, light: () => l, still(ms, t, n = 3) { resize(); skyRestart(); lightAt = -1e9; planetsAt = 0; let done = 0; for (let i = 0; i < 200 && done < n; i++) if (draw(ms, t, 1 / 30) && ready >= 2) done++; gl.finish(); canvas.style.transition = 'none'; canvas.style.opacity = 1; return l && { sun: l.deg, moon: l.m.el / R, lit: l.m.lit, cover: l.cover }; } };
+  else { Weather.start(); requestAnimationFrame(run); }
 })();
