@@ -56,7 +56,7 @@ split by **what you should do about it**, so only one of them needs to reach a p
 | `#updates` | Container image updates (Diun), Plex updates | - |
 | `#new-on-plex`, `#now-playing`, `#downloads` | Tautulli and Radarr/Sonarr activity | - |
 | `#changelog` | Pushes to this repo | - |
-| `#requests` | Seerr request events; `/request` via the [`media-requests`](../media-requests) bot | - |
+| `#requests` | One card per request, edited until it's ready, and `/request` itself ([`media-requests`](../media-requests) bot) | - |
 | `#books` | New books in the Calibre library (`book-requests` bot) | - |
 
 **[`media-requests/`](../media-requests)** answers `/request`: search with what's already on Plex marked, a card

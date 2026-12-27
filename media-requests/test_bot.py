@@ -1,7 +1,7 @@
 """Runs the bot's own code against a stand-in Seerr and a stand-in Discord interaction."""
 import asyncio
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -87,6 +87,7 @@ class FakeSeerr:
     def __init__(self):
         self.posts, self.queries, self.answer, self.tv = [], [], (201, {"id": 9, "status": 2}), show({1: 5})
         self.ids = {1: [], 2: ["222"], 3: ["333"]}
+        self.requests = {}
         self.app = web.Application()
         self.app.router.add_route("*", "/api/v1/{path:.*}", self.handle)
 
@@ -116,6 +117,11 @@ class FakeSeerr:
         if path.startswith("user/"):
             n = int(path.split("/")[1])
             return web.json_response({"id": n, "settings": {"discordIds": self.ids[n]}})
+        if path == "request" and r.method == "GET":
+            return web.json_response({"results": sorted(self.requests.values(), key=lambda q: -q["id"])[:20]})
+        if path.startswith("request/"):
+            found = self.requests.get(int(path.split("/")[1]))
+            return web.json_response(found or {"message": "Request not found."}, status=200 if found else 404)
         if path == "request":
             await asyncio.sleep(0.05)
             self.posts.append((r.headers.get("X-API-User"), await r.json()))
@@ -248,3 +254,110 @@ def test_other_components_are_left_alone(run):
         await bot.on_interaction(i)
         assert not i.deferred
     assert run(scenario) == []
+
+
+# ----------------------------- the cards in the channel -------------------------
+def asked(number, kind="movie", status=2, media=3, seasons=(), states=None, by=2, days=0):
+    return {"id": number, "type": kind, "status": status, "is4k": False, "requestedBy": {"id": by, "displayName": f"P{by}"},
+            "createdAt": (datetime.now(timezone.utc) - timedelta(days=days)).isoformat().replace("+00:00", "Z"),
+            "seasons": [{"seasonNumber": n} for n in seasons],
+            "media": {"tmdbId": 1 if kind == "movie" else 2, "status": media, "mediaUrl": "https://app.plex.tv/x",
+                      "seasons": [{"seasonNumber": n, "status": st} for n, st in (states or {}).items()]}}
+
+
+class Channel:
+    """Hands messages back the way Discord does: parsed from what was sent."""
+    def __init__(self):
+        self.messages, self.sent, self.edits = [], 0, 0
+
+    def keep(self, message, view):
+        message.payload = view.to_components()
+        message.components = [bot.discord.components._component_factory(c) for c in message.payload]
+
+    async def send(self, view):
+        channel, m = self, SimpleNamespace(author=SimpleNamespace(id=77))
+        async def edit(view):
+            if m not in channel.messages:
+                raise bot.discord.NotFound(SimpleNamespace(status=404, reason=""), "gone")
+            channel.edits += 1
+            channel.keep(m, view)
+            return m
+        async def delete():
+            channel.messages.remove(m)
+        m.edit, m.delete = edit, delete
+        self.keep(m, view)
+        self.messages.append(m)
+        self.sent += 1
+        return m
+
+    async def history(self, limit):
+        for m in [SimpleNamespace(author=SimpleNamespace(id=5), components=[]), *self.messages]:
+            yield m
+
+    def text(self, n=-1):
+        return json.dumps(self.messages[n].payload, ensure_ascii=False)
+
+
+@pytest.fixture
+def signed_in(monkeypatch):
+    monkeypatch.setattr(bot.Bot, "user", SimpleNamespace(id=77))
+
+
+def test_one_card_per_request_edited_in_place(run, signed_in):
+    async def scenario(fake):
+        channel, cards = Channel(), bot.Cards()
+        fake.requests = {1: asked(1, days=5), 2: asked(2), 3: asked(3, "tv", seasons=(2, 3), states={2: 3}, by=1)}
+        await cards.update(channel)
+        assert channel.sent == 2                                # the old one doesn't get a card
+        assert "requested by <@222>" in channel.text(0) and "On its way" in channel.text(0) and "Watch on Plex" not in channel.text(0)
+        assert "requested by P1" in channel.text(1) and "Seasons 2–3" in channel.text(1)
+        await cards.update(channel)
+        assert (channel.sent, channel.edits) == (2, 0)
+
+        fake.requests[3] = asked(3, "tv", seasons=(2, 3), states={2: 5, 3: 3}, by=1)
+        cards = bot.Cards()                                     # a restart: found again, nothing posted twice
+        await cards.update(channel)
+        assert (channel.sent, channel.edits) == (2, 1) and "Some episodes are ready" in channel.text(1)
+
+        fake.requests[2] = asked(2, media=5)
+        await cards.update(channel)
+        assert "Ready to watch" in channel.text(0) and "Watch on Plex" in channel.text(0) and cards.finished == {2}
+
+        del fake.requests[3]                                    # withdrawn in Seerr
+        await cards.update(channel)
+        assert len(channel.messages) == 1 and channel.sent == 2
+    assert run(scenario) == []
+
+
+def test_a_card_someone_deleted_stays_deleted(run, signed_in):
+    async def scenario(fake):
+        channel, cards = Channel(), bot.Cards()
+        fake.requests = {2: asked(2)}
+        await cards.update(channel)
+        channel.messages.clear()
+        fake.requests = {2: asked(2, media=5)}
+        await cards.update(channel)
+        await cards.update(channel)
+        assert channel.sent == 1 and not channel.messages
+    assert run(scenario) == []
+
+
+def test_failed_request_warns_once(run, signed_in):
+    async def scenario(fake):
+        channel, cards = Channel(), bot.Cards()
+        fake.requests = {2: asked(2, status=4)}
+        await cards.update(channel)
+        await cards.update(channel)
+        assert "Couldn’t be started" in channel.text()
+        await bot.Cards().update(channel)
+    assert run(scenario) == ["Film (2020) couldn’t be requested"]
+
+
+@pytest.mark.parametrize("request_, said, finished", [
+    (asked(1, status=1), "Waiting for approval", False), (asked(1, status=3), "Declined", True),
+    (asked(1, status=5, media=7), "Ready to watch", True),              # was ready, deleted from Plex later
+    (asked(1, "tv", seasons=(1,), states={1: 4}), "Some episodes are ready", False),
+    (asked(1, "tv", seasons=(1,), states={1: 5, 2: 1}), "Ready to watch", True)])
+def test_outcomes(request_, said, finished):
+    text, _, done = bot.outcome(request_, movie() if request_["type"] == "movie" else show())
+    assert said in text and done == finished

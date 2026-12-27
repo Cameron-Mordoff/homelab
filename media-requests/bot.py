@@ -11,8 +11,12 @@ only visible to the person who typed the command.
 Requests are made as that person's own Seerr account, so their limits and permissions
 apply. Someone who isn't linked yet is told so, and the owner gets a note.
 
-Progress messages are not sent from here: request-status.sh does that with the same bot.
-There is no state. Buttons carry what they need, so they keep working after a restart.
+REQUESTS_CHANNEL_ID gets one small card per request, also for requests made on Seerr's own
+page. The card is edited when something changes, so turn Seerr's Discord messages off.
+
+Private progress messages are not sent from here: request-status.sh does that with the same bot.
+Nothing is stored. Buttons carry what they need, and a card's request number is in the card
+itself, so everything keeps working after a restart.
 
 Config comes from environment variables, see CONFIG. Replaces Doplarr (archived in 2026).
 """
@@ -23,7 +27,7 @@ import os
 import re
 import time
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, timezone
 from urllib.parse import quote
 
 import aiohttp
@@ -39,18 +43,20 @@ OWNER_ID = int(os.environ.get("OWNER_ID", "0"))                 # Discord user i
 OWNER_SEERR_ID = int(os.environ.get("OWNER_SEERR_ID", "1"))     # used for the owner until they are linked
 ADMIN_NAME = os.environ.get("ADMIN_NAME", "The admin")          # how people know the owner
 WARN_CHANNEL_ID = int(os.environ.get("WARN_CHANNEL_ID", "0"))
+REQUESTS_CHANNEL_ID = int(os.environ.get("REQUESTS_CHANNEL_ID", "0"))   # optional, one card per request
+CARD_DAYS = float(os.environ.get("CARD_DAYS", "1"))             # older requests without a card don't get one
 SEERR_URL = os.environ.get("SEERR_URL", "http://localhost:5055").rstrip("/")
 SEERR_API_KEY = os.environ.get("SEERR_API_KEY", "")
 PING_URL = os.environ.get("PING_URL", "")                       # optional, called every 5 minutes while all is well
 # -----------------------------------------------------------------------------
 
 log = logging.getLogger("media-requests")
-CYAN, VIOLET, GREEN, AMBER = 0x22A7B8, 0x8F6BFF, 0x35D399, 0xFFB648     # movie, TV, on Plex, problem
+CYAN, VIOLET, GREEN, AMBER, GREY = 0x22A7B8, 0x8F6BFF, 0x35D399, 0xFFB648, 0x5B6680    # movie, TV, on Plex, problem, declined
 IMAGES = "https://image.tmdb.org/t/p"
 
 # Seerr's numbers
 PENDING, PROCESSING, PARTIAL, AVAILABLE, BLOCKED = 2, 3, 4, 5, 6        # media; 1 = unknown and 7 = deleted can be requested
-DECLINED, FAILED, COMPLETED = 3, 4, 5                                   # requests
+WAITING, DECLINED, FAILED, COMPLETED = 1, 3, 4, 5                       # requests; 2 = approved
 
 
 # ----------------------------- Seerr -----------------------------------------
@@ -241,29 +247,38 @@ def certificate(x, kind):
     return next((r["certification"] for r in us.get("release_dates", []) if r.get("certification")), "")
 
 
+def runtime(x):
+    h, m = divmod(x.get("runtime") or 0, 60)
+    return " ".join(filter(None, (f"{h} h" if h else "", f"{m} min" if m else "")))
+
+
+def facts(kind, x, *extra):
+    first, *rest = extra
+    return " · ".join(filter(None, (first, ", ".join(g["name"] for g in x.get("genres", [])[:2]), certificate(x, kind), *rest)))
+
+
+def trailer(x):
+    url = next((v["url"] for v in x.get("relatedVideos") or [] if v.get("type") == "Trailer" and v.get("site") == "YouTube" and v.get("url")), "")
+    return [("Trailer", url)] if url else []
+
+
 def describe(kind, x, left, chosen=None):
     """left = requests left this week, None = no limit."""
     media, today = x.get("mediaInfo") or {}, date.today()
     status = media.get("status")
     card = Card(kind, x["id"], named(x), about=shortened(x.get("overview")), color=CYAN if kind == "movie" else VIOLET)
-    length = ""
-    if kind == "movie" and x.get("runtime"):
-        h, m = divmod(x["runtime"], 60)
-        length = " ".join(filter(None, (f"{h} h" if h else "", f"{m} min" if m else "")))
-    elif kind == "tv":
+    length = runtime(x)
+    if kind == "tv":
         n = sum(s["seasonNumber"] > 0 and bool(s.get("episodeCount")) for s in x.get("seasons", []))
         length = f"{n} season{'' if n == 1 else 's'}" if n else ""
-    score = f"{x['voteAverage']:.1f} on TMDB" if x.get("voteAverage") else ""
-    card.facts = " · ".join(filter(None, (length, ", ".join(g["name"] for g in x.get("genres", [])[:2]), certificate(x, kind), score)))
+    card.facts = facts(kind, x, length, f"{x['voteAverage']:.1f} on TMDB" if x.get("voteAverage") else "")
     if x.get("backdropPath"):
         card.image = f"{IMAGES}/w780{x['backdropPath']}"
     elif x.get("posterPath"):
         card.image = f"{IMAGES}/w342{x['posterPath']}"
     if media.get("mediaUrl") and status in (PARTIAL, AVAILABLE):
         card.links.append(("Watch on Plex", media["mediaUrl"]))
-    trailer = next((v["url"] for v in x.get("relatedVideos") or [] if v.get("type") == "Trailer" and v.get("site") == "YouTube" and v.get("url")), "")
-    if trailer:
-        card.links.append(("Trailer", trailer))
+    card.links += trailer(x)
 
     if status == BLOCKED:
         card.lines.append("This one can’t be requested.")
@@ -420,6 +435,62 @@ def render_problem(title, text):
     return message(AMBER, f"### {title}\n{text}")
 
 
+# ----------------------------- the cards in the channel -------------------------
+CARD_ID = 1_000_000         # + the request number = the id of the card's outer box, which is how it is found again
+
+
+def outcome(request, x):
+    """What became of a request: (text, color, finished)."""
+    kind, media = request["type"], request["media"]
+    four = "4k" if request.get("is4k") else ""
+    if request["status"] == WAITING:
+        return "Waiting for approval", AMBER, False
+    if request["status"] == DECLINED:
+        return "Declined", GREY, True
+    if request["status"] == FAILED:
+        return f"Couldn’t be started. {md(ADMIN_NAME)} has been told.", AMBER, False
+    if request["status"] == COMPLETED or (kind == "movie" and media.get(f"status{four}") == AVAILABLE):
+        return "**Ready to watch**", GREEN, True
+    color = CYAN if kind == "movie" else VIOLET
+    if kind == "movie":
+        return not_home_yet(x, date.today()) or "On its way", color, False
+    now = {s["seasonNumber"]: s.get(f"status{four}") for s in media.get("seasons") or []}
+    states = [now.get(s["seasonNumber"]) for s in request.get("seasons") or []]
+    if states and all(s == AVAILABLE for s in states):
+        return "**Ready to watch**", GREEN, True
+    if AVAILABLE in states or PARTIAL in states:
+        airing = (x.get("nextEpisodeToAir") or {}).get("seasonNumber")
+        more = "new ones are added as they air" if airing in [s["seasonNumber"] for s in request["seasons"]] else "the rest is on its way"
+        return f"**Some episodes are ready**, {more}", color, False
+    return "On its way", color, False
+
+
+def render_request(request, x, person):
+    """The public card. person = a mention or a name."""
+    kind, media = request["type"], request["media"]
+    text, color, _ = outcome(request, x)
+    length = runtime(x) if kind == "movie" else seasons_in_words([s["seasonNumber"] for s in request.get("seasons") or []]).capitalize()
+    about = (f"-# {'MOVIE' if kind == 'movie' else 'TV SHOW'} · requested by {person}\n### {md(named(x))}\n"
+             f"{md(facts(kind, x, length, '4K' if request.get('is4k') else ''))}\n{text}")
+    parts = [ui.Section(ui.TextDisplay(about), accessory=ui.Thumbnail(f"{IMAGES}/w342{x['posterPath']}", description=f"Poster for {named(x)}"[:256]))
+             if x.get("posterPath") else ui.TextDisplay(about)]
+    url = media.get("mediaUrl4k" if request.get("is4k") else "mediaUrl")
+    links = ([("Watch on Plex", url)] if url and "ready" in text.lower() else []) + trailer(x)
+    if links:
+        parts.append(ui.ActionRow(*link_buttons(links)))
+    view = ui.LayoutView(timeout=None)
+    view.add_item(ui.Container(*parts, accent_color=color, id=CARD_ID + request["id"]))
+    return view
+
+
+def words(component):
+    """Everything a card says and links to, to see whether it changed."""
+    found = [component[k] for k in ("content", "url") if isinstance(component.get(k), str)]
+    for child in component.get("components") or []:
+        found += words(child)
+    return found
+
+
 # ----------------------------- the bot ----------------------------------------
 seerr = Seerr(SEERR_URL, SEERR_API_KEY)
 
@@ -427,6 +498,8 @@ seerr = Seerr(SEERR_URL, SEERR_API_KEY)
 class Bot(discord.Client):
     async def setup_hook(self):
         await tree.sync(guild=guild)
+        if REQUESTS_CHANNEL_ID:
+            keep_cards.start()
         if PING_URL:
             check_in.start()
 
@@ -515,7 +588,7 @@ async def make_request(inter, account, kind, tmdb, seasons):
                 return await inter.edit_original_response(view=render(await load(account, kind, tmdb)))
             raise
         log.info("%s requested %s %s %s", inter.user, kind, card.name, card.chosen or "")
-        await inter.edit_original_response(view=render_done(card, waiting=made.get("status") == 1))
+        await inter.edit_original_response(view=render_done(card, waiting=made.get("status") == WAITING))
     finally:
         busy.discard((account, kind, tmdb))
 
@@ -618,6 +691,69 @@ async def check_in():
                 pass
     except Exception as err:                # an error here must not end the loop
         log.warning("no check-in: %s", err)
+
+
+class Cards:
+    """One message per request in the channel, edited when something changes."""
+    def __init__(self):
+        self.messages, self.finished, self.read, self.failures = {}, set(), False, 0
+
+    async def update(self, channel):
+        if not self.read:
+            async for m in channel.history(limit=300):
+                box = m.components[0] if m.author.id == client.user.id and m.components else None
+                if box and (getattr(box, "id", 0) or 0) > CARD_ID:
+                    self.messages[box.id - CARD_ID] = (m, words(box.to_dict()))
+            self.read = True
+        latest = (await seerr.call("GET", "request?take=20&sort=added&filter=all"))["results"]
+        fresh = {r["id"] for r in latest if (datetime.now(timezone.utc) - datetime.fromisoformat(r["createdAt"])).total_seconds() < CARD_DAYS * 86400}
+        for number in sorted((fresh | set(self.messages)) - self.finished):
+            await self.one(channel, number)
+
+    async def one(self, channel, number):
+        message, said = self.messages.get(number, (None, None))
+        try:
+            request = await seerr.call("GET", f"request/{number}")
+        except SeerrError as err:
+            if err.status != 404:
+                raise
+            if message:                     # withdrawn in Seerr
+                await message.delete()
+                del self.messages[number]
+            return
+        x = await seerr.title(request["type"], request["media"]["tmdbId"])
+        by = request["requestedBy"]
+        ids = discord_ids((await seerr.call("GET", f"user/{by['id']}")).get("settings"))
+        view = render_request(request, x, f"<@{ids[0]}>" if ids else md(by["displayName"]))
+        now = words(view.to_components()[0])
+        if now != said:
+            try:
+                message = await (message.edit(view=view) if message else channel.send(view=view))
+            except discord.NotFound:        # someone deleted the card: leave it at that
+                self.finished.add(number)
+                return
+            self.messages[number] = (message, now)
+            log.info("card for request %s: %s", number, outcome(request, x)[0])
+            if request["status"] == FAILED:
+                await warn(f"failed {number}", f"{named(x)} couldn’t be requested", "Seerr couldn’t hand it to Radarr or Sonarr. Open the request in Seerr and press Retry.")
+        if outcome(request, x)[2]:
+            self.finished.add(number)
+
+
+cards = Cards()
+
+
+@tasks.loop(minutes=1)
+async def keep_cards():
+    try:
+        await client.wait_until_ready()
+        await cards.update(client.get_channel(REQUESTS_CHANNEL_ID) or await client.fetch_channel(REQUESTS_CHANNEL_ID))
+        cards.failures = 0
+    except Exception as err:                # an error here must not end the loop
+        cards.failures += 1
+        log.warning("cards not updated: %r", err)
+        if cards.failures == 10:
+            await warn("cards", "Request cards aren’t updating", f"`{str(err) or type(err).__name__}`\nCheck that Seerr is running.")
 
 
 @client.event
