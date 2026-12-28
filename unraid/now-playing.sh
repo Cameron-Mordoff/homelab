@@ -155,9 +155,10 @@ def text(*lines):
 
 
 def linked(card, title, key):
-    if not card["server"]:
+    # Discord shows a backslash inside a link as it is, so a title that needs one gets no link
+    if not card["server"] or re.search(r"[\\*_~`|\[\]]", title):
         return md(title)
-    return f"[{md(title)}](https://app.plex.tv/desktop#!/server/{card['server']}/details?key=%2Flibrary%2Fmetadata%2F{key})"
+    return f"[{title}](https://app.plex.tv/desktop#!/server/{card['server']}/details?key=%2Flibrary%2Fmetadata%2F{key})"
 
 
 def episodes(card):
@@ -198,7 +199,9 @@ def live_card(card, has_picture):
 
 
 def named(card):
-    return linked(card, card["title"], card["key"]) + (f" \\({card['year']}\\)" if card["year"] and str(card["year"]) not in card["title"] else "")
+    title, year = re.fullmatch(r"(.+?)(?: \((\d{4})\))?", card["title"], re.S).groups()     # some shows have the year in their name
+    year = year or (card["year"] if str(card["year"]) not in title else "")
+    return linked(card, title, card["key"]) + (f" \\({year}\\)" if year else "")
 
 
 def closed_card(card, has_poster):
