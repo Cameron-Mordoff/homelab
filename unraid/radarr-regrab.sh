@@ -565,6 +565,8 @@ while IFS= read -r M; do
     # NOTE: we deliberately ignore each release's `rejected` flag - the old file
     # is still on disk at search time, so Radarr rejects most candidates with
     # "existing file has better quality". Pushing by guid bypasses that check.
+    # The one rejection we do honour is the blocklist (first select below): those
+    # downloads already failed, and pushing them again just fails again.
     RELEASES=$(api_get "release?movieId=$MID" "$RELEASE_TIMEOUT")
     if [ -z "$RELEASES" ]; then
         log "  Release search failed or timed out (>${RELEASE_TIMEOUT}s) - skipping, file untouched."
@@ -580,6 +582,7 @@ while IFS= read -r M; do
         ($rt / 60) as $hrs
         | ($hrs * $target) as $prefgb
         | [ .[]
+            | select((.rejections // []) | any(test("blocklisted"; "i")) | not)
             | (.quality.quality.name) as $q
             | select($q == "Bluray-1080p" or $q == "WEBDL-1080p" or $q == "WEBRip-1080p")
             | select((.title // "") | test("commentary|extras[ .-]only|sample"; "i") | not)
