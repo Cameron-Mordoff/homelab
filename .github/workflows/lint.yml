@@ -39,9 +39,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Test on the version the images use, so a Dependabot bump of the base image is really tested
+      - id: py
+        run: echo "version=$(grep -hoP '^FROM python:\K[\d.]+' */Dockerfile | sort -u)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ steps.py.outputs.version }}
       - run: pip install ruff -r deal-monitor/requirements-dev.txt -r media-requests/requirements-dev.txt
       - run: ruff check --select E9,F book-requests deal-monitor media-requests tautulli
       - run: python -m pytest -q
