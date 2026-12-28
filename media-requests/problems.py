@@ -521,8 +521,10 @@ async def ask_what(inter):
 
 async def same(account, user, media_id, season, episode):
     """Did they report this already, and is it still open?"""
-    found = (await bot.seerr.call("GET", f"issue?take=100&sort=added&filter=open&createdBy={account or bot.OWNER_SEERR_ID}"))["results"]
+    found = (await bot.seerr.call("GET", "issue?take=100&sort=added&filter=open"))["results"]
     for i in found:
+        if i["createdBy"]["id"] != (account or bot.OWNER_SEERR_ID):     # Seerr refuses this as a filter
+            continue
         by = unsigned(min(i["comments"], key=lambda c: c["id"]))[2] if i.get("comments") else 0
         if i["media"]["id"] == media_id and (i["problemSeason"], i["problemEpisode"]) == (season, episode) and by == (0 if account else user.id):
             return True

@@ -61,7 +61,9 @@ class Fake(FakeSeerr):
             self.add(body["mediaId"], body["issueType"], body["problemSeason"], body["problemEpisode"], body["message"], body.get("userId", 1))
             return web.json_response({"id": max(self.issues)}, status=201)
         if not number:
-            found = [i for i in self.issues.values() if r.query["filter"] in ("all", {1: "open", 2: "resolved"}[i["status"]]) and r.query.get("createdBy") in (None, str(i["createdBy"]["id"]))]
+            if unknown := set(r.query) - {"take", "skip", "sort", "filter", "requestedBy"}:
+                return web.json_response({"message": f"Unknown query parameter '{unknown.pop()}'"}, status=400)      # like Seerr
+            found = [i for i in self.issues.values() if r.query["filter"] in ("all", {1: "open", 2: "resolved"}[i["status"]])]
             return web.json_response({"pageInfo": {"results": len(found)}, "results": found})
         issue = self.issues.get(int(number))
         if not issue:
