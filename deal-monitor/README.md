@@ -5,7 +5,7 @@ something matching appears: open-box stock, a sale price, or a price drop. It sh
 one retailer, **Micro Center**, scoped to a single store. The first configuration watches
 the **Tustin** store's UniFi listings.
 
-- Python 3.12 container, SQLite state in `/data`, config in `/config`
+- Python 3.15 container, SQLite state in `/data`, config in `/config`
 - One request at a time, at least 30 s apart, once an hour by default
 - Backs off exponentially on errors, and for at least 6 h if the site refuses the app
 - `/health` endpoint for an Uptime Kuma HTTP monitor, and optional Kuma Push
